@@ -247,7 +247,7 @@ export const FinanceFamilyPanel: React.FC<FinanceFamilyPanelProps> = ({ world, o
                     onClick={() => onDispatch({ type: 'UPGRADE_HOUSING', target: h.id })}
                     className="shrink-0 cursor-pointer rounded-lg bg-[#C28A52] px-2.5 py-1.5 text-[11px] font-bold text-white transition hover:bg-[#A6723F] disabled:cursor-not-allowed disabled:opacity-45"
                   >
-                    置业
+                    {h.downPayment > 0 ? '置业' : '租房'}
                   </button>
                 )}
               </div>

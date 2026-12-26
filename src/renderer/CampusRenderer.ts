@@ -488,9 +488,9 @@ export class CampusRenderer {
       ctx.drawImage(this.bgCache, 0, 0, this.viewW, this.viewH);
     }
 
-    // 3. 建造模式网格辅助线
+    // 3. 建造模式网格辅助线（直接高亮可摆放的绿色空地）
     if (this.buildDefId) {
-      this.drawBuildGrid(ctx, scene, origin.x, origin.y);
+      this.drawBuildGrid(ctx, state, scene, this.buildDefId, origin.x, origin.y);
     }
 
     // 4. 收集并深度排序所有可绘制实体 (家具 / 学生课桌 / 教师 / 同事)
@@ -666,7 +666,9 @@ export class CampusRenderer {
 
   private drawBuildGrid(
     ctx: CanvasRenderingContext2D,
+    state: WorldState,
     scene: SceneId,
+    defId: string,
     originX: number,
     originY: number
   ): void {
@@ -674,9 +676,17 @@ export class CampusRenderer {
     ctx.save();
     for (let gy = 0; gy < spec.height; gy++) {
       for (let gx = 0; gx < spec.width; gx++) {
+        const canPlace = this.checkPlacement(state, defId, scene, gx, gy).valid;
         traceIsoRect(ctx, gx, gy, 1, 1, originX, originY, this.zoom, 0.4);
-        ctx.strokeStyle = 'rgba(30, 77, 59, 0.22)';
-        ctx.lineWidth = Math.max(0.5, 0.8 * this.zoom);
+        if (canPlace) {
+          ctx.fillStyle = 'rgba(45, 138, 98, 0.14)';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(30, 111, 78, 0.48)';
+          ctx.lineWidth = Math.max(0.8, 1.1 * this.zoom);
+        } else {
+          ctx.strokeStyle = 'rgba(30, 77, 59, 0.14)';
+          ctx.lineWidth = Math.max(0.5, 0.7 * this.zoom);
+        }
         ctx.stroke();
       }
     }

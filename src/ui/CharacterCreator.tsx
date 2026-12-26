@@ -567,7 +567,7 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
                         <span className={`text-xs font-bold ${kindCls}`}>{t.name}</span>
                         {selected && <Check className="h-3.5 w-3.5 text-[#1E4D3B]" />}
                       </div>
-                      <p className="mt-1 line-clamp-2 text-[10px] leading-snug text-[#6E6254]">
+                      <p className="mt-1 text-[10px] leading-snug text-[#6E6254]">
                         {t.description}
                       </p>
                     </button>
@@ -617,7 +617,7 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
                           <span className="shrink-0 text-[9.5px] text-[#6E6254]">{h.cost}点</span>
                         )}
                       </div>
-                      <p className="mt-0.5 line-clamp-2 text-[10px] text-[#6E6254]">{h.subtitle}</p>
+                      <p className="mt-0.5 text-[10px] leading-snug text-[#6E6254]">{h.subtitle}</p>
                     </button>
                   );
                 })}

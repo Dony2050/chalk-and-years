@@ -192,7 +192,20 @@ export function initNPCs(state: WorldState, rng: SeededRNG): NPCRelation[] {
 function makeTimeLabel(state: WorldState, rng: SeededRNG): string {
   const hh = rng.int(7, 21);
   const mm = rng.pick(['05', '12', '18', '27', '34', '46', '53']);
-  return `${state.clock.year} · ${hh}:${mm}`;
+  return `${state.clock.year} · ${String(hh).padStart(2, '0')}:${mm}`;
+}
+
+function advanceTimeLabel(prevLabel: string | undefined, addMinutes: number, fallback: string): string {
+  if (!prevLabel) return fallback;
+  const m = prevLabel.match(/^(.+?·\s*)(\d{1,2}):(\d{2})$/);
+  if (!m) return fallback;
+  const prefix = m[1] ?? '';
+  const hh = Number(m[2] ?? 12);
+  const mm = Number(m[3] ?? 0);
+  const total = Math.min(23 * 60 + 59, hh * 60 + mm + addMinutes);
+  const nextH = String(Math.floor(total / 60)).padStart(2, '0');
+  const nextM = String(total % 60).padStart(2, '0');
+  return `${prefix}${nextH}:${nextM}`;
 }
 
 function createThreadFromScript(
@@ -448,19 +461,21 @@ export function replyToWeChat(
   const choice = thread.choices.find((c) => c.id === choiceId);
   if (!choice) return false;
 
-  const timeLabel = makeTimeLabel(state, rng);
+  const lastTimeLabel = thread.messages[thread.messages.length - 1]?.timeLabel;
+  const replyTimeLabel = advanceTimeLabel(lastTimeLabel, rng.int(1, 3), makeTimeLabel(state, rng));
   thread.messages.push({
     sender: state.player.name,
     text: choice.replyBubble,
-    timeLabel,
+    timeLabel: replyTimeLabel,
     isMe: true,
   });
 
   if (choice.followUpText) {
+    const followUpTimeLabel = advanceTimeLabel(replyTimeLabel, rng.int(1, 2), replyTimeLabel);
     thread.messages.push({
       sender: choice.followUpSender ?? thread.senderName,
       text: choice.followUpText,
-      timeLabel,
+      timeLabel: followUpTimeLabel,
     });
   }
 

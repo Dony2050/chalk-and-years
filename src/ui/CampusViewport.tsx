@@ -397,15 +397,19 @@ export const CampusViewport: React.FC<CampusViewportProps> = ({
                   .sort((a, b) => (a.cost === 0 ? 1 : 0) - (b.cost === 0 ? 1 : 0) || b.roomScore - a.roomScore)
                   .map((obj) => {
                   const selected = buildModeDefId === obj.id;
+                  const repRequired = obj.minReputation ?? 0;
+                  const lockedByRep = repRequired > 0 && world.player.reputation < repRequired;
                   return (
                     <button
                       key={obj.id}
                       type="button"
                       onClick={() => onSetBuildMode(selected ? null : obj.id)}
-                      className={`flex w-[148px] shrink-0 cursor-pointer flex-col rounded-xl border p-2 text-left transition ${
+                      className={`flex w-[152px] shrink-0 cursor-pointer flex-col rounded-xl border p-2 text-left transition ${
                         selected
                           ? 'border-[#1E4D3B] bg-[#E3F0E9] ring-2 ring-[#1E4D3B]/25'
-                          : 'border-[#DFD1B8] bg-[#FFFDF8] hover:border-[#C28A52]'
+                          : lockedByRep
+                            ? 'border-[#DFD1B8] bg-[#F4EFE4] opacity-75 hover:border-[#C28A52]'
+                            : 'border-[#DFD1B8] bg-[#FFFDF8] hover:border-[#C28A52]'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-1">
@@ -413,9 +417,15 @@ export const CampusViewport: React.FC<CampusViewportProps> = ({
                           className="h-2.5 w-2.5 shrink-0 rounded-full"
                           style={{ backgroundColor: obj.accentColor }}
                         />
-                        <span className="rounded bg-[#FDF0C7] px-1.5 py-0.2 text-[9px] font-bold text-[#8A5A00]">
-                          评分+{obj.roomScore}
-                        </span>
+                        {lockedByRep ? (
+                          <span className="rounded bg-[#FCE8E6] px-1.5 py-0.2 text-[9px] font-bold text-[#B52B2B]">
+                            需声望≥{repRequired}
+                          </span>
+                        ) : (
+                          <span className="rounded bg-[#FDF0C7] px-1.5 py-0.2 text-[9px] font-bold text-[#8A5A00]">
+                            评分+{obj.roomScore}
+                          </span>
+                        )}
                       </div>
                       <div className="mt-1 truncate text-[11px] font-bold text-[#2B2620]">
                         {obj.name}

@@ -51,7 +51,7 @@ const ACTIVITY_ICON_MAP: Record<string, React.ReactNode> = {
 };
 
 const STANCES: Array<{ id: TeachingStance; label: string; desc: string }> = [
-  { id: 'inspire', label: '启发探究', desc: '提灵感重思维，压低' },
+  { id: 'inspire', label: '启发探究', desc: '提灵感重思维，低压力' },
   { id: 'foundation', label: '扎实稳进', desc: '均衡打牢基础，稳妥' },
   { id: 'drill', label: '提分冲刺', desc: '涨分快但学生压力升' },
   { id: 'gentle', label: '温柔润心', desc: '涨信任减压力，慢热' },

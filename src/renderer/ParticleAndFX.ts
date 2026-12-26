@@ -194,11 +194,24 @@ export class ParticleAndFX {
   }
 
   public pushFloatingText(scene: SceneId, tileX: number, tileY: number, text: string, color = '#1E4D3B'): void {
+    // 防止同格短时间内重复飘字完全叠在一起：相同文本直接刷新寿命，不同文本纵向错层
+    let offsetZ = 56;
+    for (let i = this.texts.length - 1; i >= 0; i--) {
+      const existing = this.texts[i];
+      if (!existing || existing.scene !== scene) continue;
+      if (Math.abs(existing.gx - tileX) < 1.2 && Math.abs(existing.gy - tileY) < 1.2) {
+        if (existing.text === text) {
+          existing.life = 0;
+          return;
+        }
+        offsetZ = Math.max(offsetZ, existing.z + 22);
+      }
+    }
     this.texts.push({
       scene,
       gx: tileX,
       gy: tileY,
-      z: 56,
+      z: offsetZ,
       text,
       color,
       life: 0,

@@ -8,7 +8,7 @@ export const CAMPUS_DAILY_STORYLETS: QBNStorylet[] = [
     title: '第一堂课前的颤抖指尖',
     category: 'campus',
     priority: 'milestone',
-    prerequisites: { teachingYearsMax: 0 },
+    prerequisites: { teachingYearsMax: 0, termIndices: [0] },
     weight: 30,
     cooldownCycles: 999,
     maxTriggers: 1,

@@ -55,8 +55,11 @@ export const StoryletModal: React.FC<StoryletModalProps> = ({
           {resolution.summaryBadges.length > 0 && (
             <div className="mt-4 flex flex-wrap gap-2">
               {resolution.summaryBadges.map((badge, idx) => {
-                const isNeg = badge.includes('-');
-                const isPos = badge.includes('+');
+                const isStressMetric = badge.includes('压力');
+                const hasMinus = badge.includes('-');
+                const hasPlus = badge.includes('+');
+                const isNeg = isStressMetric ? hasPlus : hasMinus;
+                const isPos = isStressMetric ? hasMinus : hasPlus;
                 const cls = isNeg
                   ? 'border-[#E7B5B0] bg-[#FCE8E6] text-[#B52B2B]'
                   : isPos
