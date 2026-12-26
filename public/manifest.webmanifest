@@ -1,0 +1,17 @@
+{
+  "name": "三尺讲台：师途人生",
+  "short_name": "师途人生",
+  "description": "2.5D 活体校园生活模拟 × 深度教师职业与人生养成网页游戏",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#FAF6EE",
+  "theme_color": "#1E4D3B",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
