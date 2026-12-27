@@ -16,26 +16,26 @@ export const ExamReportModal: React.FC<ExamReportModalProps> = ({ report, onDism
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#2B2620]/50 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#2B2620]/50 p-2.5 backdrop-blur-[2px] sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="成绩报告单"
     >
-      <div className="paper-surface animate-fade-in-up flex max-h-[88vh] w-full max-w-3xl flex-col rounded-2xl border-2 border-[#C28A52] shadow-2xl">
+      <div className="paper-surface animate-fade-in-up flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border-2 border-[#C28A52] shadow-2xl">
         {/* Authentic school exam header */}
-        <div className="flex items-center justify-between rounded-t-[14px] border-b border-[#DFD1B8] bg-[#FFFDF8] px-6 py-4">
-          <div>
+        <div className="flex shrink-0 items-center justify-between gap-2.5 rounded-t-[14px] border-b border-[#DFD1B8] bg-[#FFFDF8] px-3.5 py-3 sm:px-6 sm:py-4">
+          <div className="min-w-0">
             <div className="flex items-center gap-2">
               {report.isGraduation ? (
-                <GraduationCap className="h-5 w-5 text-[#D64545]" />
+                <GraduationCap className="h-5 w-5 shrink-0 text-[#D64545]" />
               ) : (
-                <Award className="h-5 w-5 text-[#1E4D3B]" />
+                <Award className="h-5 w-5 shrink-0 text-[#1E4D3B]" />
               )}
-              <h2 className="font-serif-title text-xl font-bold text-[#1E4D3B]">
+              <h2 className="font-serif-title truncate text-lg font-bold text-[#1E4D3B] sm:text-xl">
                 {report.title}
               </h2>
             </div>
-            <p className="mt-0.5 text-xs text-[#6E6254]">
+            <p className="mt-0.5 text-[11px] text-[#6E6254] sm:text-xs">
               年级评价：{report.schoolRankLabel} · 声望{' '}
               <span className={report.reputationDelta >= 0 ? 'text-[#1E4D3B]' : 'text-[#D64545]'}>
                 {formatDelta(report.reputationDelta)}
@@ -48,27 +48,27 @@ export const ExamReportModal: React.FC<ExamReportModalProps> = ({ report, onDism
             </p>
           </div>
 
-          <div className="stamp-badge flex h-14 w-14 rotate-[-8deg] flex-col items-center justify-center rounded-full border-2 text-center leading-tight">
-            <span className="text-[10px]">
+          <div className="stamp-badge flex h-12 w-12 shrink-0 rotate-[-8deg] flex-col items-center justify-center rounded-full border-2 text-center leading-tight sm:h-14 sm:w-14">
+            <span className="text-[9px] sm:text-[10px]">
               {report.isGraduation ? '毕业礼' : '成绩单'}
             </span>
-            <span className="text-sm font-black tabular-nums">
+            <span className="text-xs font-black tabular-nums sm:text-sm">
               {report.classAverage.toFixed(1)}
             </span>
           </div>
         </div>
 
         {/* Body */}
-        <div className="overflow-y-auto px-6 py-5 space-y-5">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overflow-x-hidden px-3.5 py-3.5 sm:space-y-5 sm:px-6 sm:py-5">
           {/* 4 KPI cards */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="soft-card rounded-xl p-3 text-center">
-              <div className="text-xs text-[#6E6254]">班级均分</div>
-              <div className="mt-1 text-2xl font-bold text-[#1E4D3B] tabular-nums">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
+            <div className="soft-card rounded-xl p-2.5 text-center sm:p-3">
+              <div className="text-[11px] text-[#6E6254] sm:text-xs">班级均分</div>
+              <div className="mt-1 text-xl font-bold text-[#1E4D3B] tabular-nums sm:text-2xl">
                 {report.classAverage.toFixed(1)}
               </div>
               <div
-                className={`mt-0.5 text-xs font-semibold tabular-nums ${
+                className={`mt-0.5 text-[11px] font-semibold tabular-nums sm:text-xs ${
                   avgDelta >= 0 ? 'text-[#1E4D3B]' : 'text-[#D64545]'
                 }`}
               >
@@ -76,33 +76,33 @@ export const ExamReportModal: React.FC<ExamReportModalProps> = ({ report, onDism
               </div>
             </div>
 
-            <div className="soft-card rounded-xl p-3 text-center">
-              <div className="text-xs text-[#6E6254]">及格率</div>
-              <div className="mt-1 text-2xl font-bold text-[#2B2620] tabular-nums">
+            <div className="soft-card rounded-xl p-2.5 text-center sm:p-3">
+              <div className="text-[11px] text-[#6E6254] sm:text-xs">及格率</div>
+              <div className="mt-1 text-xl font-bold text-[#2B2620] tabular-nums sm:text-2xl">
                 {Math.round(report.passRate)}%
               </div>
-              <div className="mt-0.5 text-xs text-[#6E6254]">基线稳固度</div>
+              <div className="mt-0.5 text-[11px] text-[#6E6254] sm:text-xs">基线稳固度</div>
             </div>
 
-            <div className="soft-card rounded-xl p-3 text-center">
-              <div className="text-xs text-[#6E6254]">优秀率</div>
-              <div className="mt-1 text-2xl font-bold text-[#B4690E] tabular-nums">
+            <div className="soft-card rounded-xl p-2.5 text-center sm:p-3">
+              <div className="text-[11px] text-[#6E6254] sm:text-xs">优秀率</div>
+              <div className="mt-1 text-xl font-bold text-[#B4690E] tabular-nums sm:text-2xl">
                 {Math.round(report.excellentRate)}%
               </div>
-              <div className="mt-0.5 text-xs text-[#6E6254]">高分段比例</div>
+              <div className="mt-0.5 text-[11px] text-[#6E6254] sm:text-xs">高分段比例</div>
             </div>
 
-            <div className="rounded-xl border border-[#B8D8C6] bg-[#E5F4EE] p-3 text-center">
-              <div className="flex items-center justify-center gap-1 text-xs font-medium text-[#1E4D3B]">
+            <div className="rounded-xl border border-[#B8D8C6] bg-[#E5F4EE] p-2.5 text-center sm:p-3">
+              <div className="flex items-center justify-center gap-1 text-[11px] font-medium text-[#1E4D3B] sm:text-xs">
                 <TrendingUp className="h-3.5 w-3.5" />
                 增值评价
               </div>
-              <div className="mt-1 text-2xl font-bold text-[#1E4D3B] tabular-nums">
+              <div className="mt-1 text-xl font-bold text-[#1E4D3B] tabular-nums sm:text-2xl">
                 {report.valueAddedScore >= 0
                   ? `+${report.valueAddedScore.toFixed(1)}`
                   : report.valueAddedScore.toFixed(1)}
               </div>
-              <div className="mt-0.5 text-xs text-[#2B674F]">较入班基线净增</div>
+              <div className="mt-0.5 text-[11px] text-[#2B674F] sm:text-xs">较入班基线净增</div>
             </div>
           </div>
 
@@ -214,11 +214,11 @@ export const ExamReportModal: React.FC<ExamReportModalProps> = ({ report, onDism
         </div>
 
         {/* Footer */}
-        <div className="flex justify-end rounded-b-[14px] border-t border-[#DFD1B8] bg-[#F1E8D8]/60 px-6 py-3.5">
+        <div className="flex shrink-0 justify-end rounded-b-[14px] border-t border-[#DFD1B8] bg-[#F1E8D8]/60 px-3.5 py-3 sm:px-6 sm:py-3.5">
           <button
             type="button"
             onClick={onDismiss}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#1E4D3B] px-5 py-2 text-sm font-semibold text-[#FAF6EE] transition hover:bg-[#2B674F] active:scale-[0.98]"
+            className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#1E4D3B] px-5 py-2 text-sm font-semibold text-[#FAF6EE] transition hover:bg-[#2B674F] active:scale-[0.98] sm:min-h-0 sm:w-auto"
           >
             {report.isGraduation ? '送别本届，迎接新苗' : '收好成绩单'}
             <ArrowRight className="h-4 w-4" />

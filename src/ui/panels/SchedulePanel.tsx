@@ -282,10 +282,10 @@ export const SchedulePanel: React.FC<SchedulePanelProps> = ({
             onClick={() =>
               onDispatch({ type: 'UPDATE_SCHEDULE_ALLOC', activityId: item.id, delta: -1 })
             }
-            className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border border-[#DFD1B8] bg-[#FAF6EE] text-[#5C4E3E] transition hover:bg-[#F1E8D8] disabled:cursor-not-allowed disabled:opacity-35"
+            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-[#DFD1B8] bg-[#FAF6EE] text-[#5C4E3E] transition hover:bg-[#F1E8D8] disabled:cursor-not-allowed disabled:opacity-35 lg:h-6 lg:w-6"
             aria-label={`减少${item.label}`}
           >
-            <Minus className="h-3 w-3" />
+            <Minus className="h-3.5 w-3.5 lg:h-3 lg:w-3" />
           </button>
           <span className="w-5 text-center text-xs font-bold text-[#1E4D3B] tabular-nums">
             {count}
@@ -296,14 +296,14 @@ export const SchedulePanel: React.FC<SchedulePanelProps> = ({
             onClick={() =>
               onDispatch({ type: 'UPDATE_SCHEDULE_ALLOC', activityId: item.id, delta: 1 })
             }
-            className={`flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border text-[#FAF6EE] transition disabled:cursor-not-allowed disabled:opacity-35 ${
+            className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border text-[#FAF6EE] transition disabled:cursor-not-allowed disabled:opacity-35 lg:h-6 lg:w-6 ${
               isSpecialCard
                 ? 'border-[#C99415] bg-[#C99415] hover:bg-[#B08010]'
                 : 'border-[#1E4D3B] bg-[#1E4D3B] hover:bg-[#2B674F]'
             }`}
             aria-label={`增加${item.label}`}
           >
-            <Plus className="h-3 w-3" />
+            <Plus className="h-3.5 w-3.5 lg:h-3 lg:w-3" />
           </button>
         </div>
       </div>
@@ -311,9 +311,9 @@ export const SchedulePanel: React.FC<SchedulePanelProps> = ({
   };
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full min-h-0 min-w-0 max-w-full flex-col overflow-x-hidden">
       {/* Scrollable schedule body */}
-      <div className="flex-1 space-y-3 overflow-y-auto p-3.5">
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overflow-x-hidden p-3.5 pb-6 lg:pb-3.5">
         {/* Top AP Card & 1-Click Toolbar */}
         <div className="paper-surface rounded-xl border border-[#C28A52] p-3">
           <div className="flex items-start justify-between gap-2">
@@ -362,7 +362,7 @@ export const SchedulePanel: React.FC<SchedulePanelProps> = ({
               type="button"
               disabled={!canEdit || schedule.apUsed === 0}
               onClick={() => onDispatch({ type: 'CLEAR_SCHEDULE' })}
-              className="inline-flex cursor-pointer items-center justify-center gap-1 rounded-lg border border-[#DFD1B8] bg-[#FAF6EE] py-1 text-[10.5px] font-bold text-[#5C4E3E] transition hover:bg-[#F1E8D8] disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex min-h-[34px] cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-[#DFD1B8] bg-[#FAF6EE] py-1 text-[10.5px] font-bold text-[#5C4E3E] transition hover:bg-[#F1E8D8] disabled:cursor-not-allowed disabled:opacity-40 lg:min-h-0"
             >
               <Trash2 className="h-3 w-3" />
               清空
@@ -371,7 +371,7 @@ export const SchedulePanel: React.FC<SchedulePanelProps> = ({
               type="button"
               disabled={!canEdit || !hasLastAlloc}
               onClick={() => onDispatch({ type: 'COPY_LAST_SCHEDULE' })}
-              className="inline-flex cursor-pointer items-center justify-center gap-1 rounded-lg border border-[#DFD1B8] bg-[#FAF6EE] py-1 text-[10.5px] font-bold text-[#5C4E3E] transition hover:bg-[#F1E8D8] disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex min-h-[34px] cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-[#DFD1B8] bg-[#FAF6EE] py-1 text-[10.5px] font-bold text-[#5C4E3E] transition hover:bg-[#F1E8D8] disabled:cursor-not-allowed disabled:opacity-40 lg:min-h-0"
             >
               <RotateCcw className="h-3 w-3" />
               沿用上期
@@ -380,7 +380,7 @@ export const SchedulePanel: React.FC<SchedulePanelProps> = ({
               type="button"
               disabled={!canEdit}
               onClick={() => onDispatch({ type: 'AUTO_FILL_SCHEDULE' })}
-              className="inline-flex cursor-pointer items-center justify-center gap-1 rounded-lg border border-[#C28A52] bg-[#FDF0C7] py-1 text-[10.5px] font-bold text-[#7A5000] transition hover:bg-[#F5C451]/65 disabled:cursor-not-allowed disabled:opacity-45"
+              className="inline-flex min-h-[34px] cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-[#C28A52] bg-[#FDF0C7] py-1 text-[10.5px] font-bold text-[#7A5000] transition hover:bg-[#F5C451]/65 disabled:cursor-not-allowed disabled:opacity-45 lg:min-h-0"
             >
               <Wand2 className="h-3 w-3" />
               智能排班
@@ -395,7 +395,7 @@ export const SchedulePanel: React.FC<SchedulePanelProps> = ({
               快捷策略预设（一键配好再微调）
             </span>
           </div>
-          <div className="grid grid-cols-4 gap-1.5">
+          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
             {SCHEDULE_PRESETS.map((preset) => (
               <button
                 key={preset.id}
@@ -405,7 +405,7 @@ export const SchedulePanel: React.FC<SchedulePanelProps> = ({
                 onClick={() =>
                   onDispatch({ type: 'APPLY_SCHEDULE_PRESET', presetId: preset.id })
                 }
-                className="flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl border border-[#DFD1B8] bg-[#FFFDF8] px-1 py-1.5 text-center transition hover:border-[#C28A52] hover:bg-[#FFF8E8] disabled:cursor-not-allowed disabled:opacity-45"
+                className="flex min-h-[40px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl border border-[#DFD1B8] bg-[#FFFDF8] px-1 py-1.5 text-center transition hover:border-[#C28A52] hover:bg-[#FFF8E8] disabled:cursor-not-allowed disabled:opacity-45 lg:min-h-0"
               >
                 <span
                   className="h-1.5 w-5 rounded-full"
@@ -448,7 +448,7 @@ export const SchedulePanel: React.FC<SchedulePanelProps> = ({
         )}
 
         {/* Category Filter Pills */}
-        <div className="flex flex-wrap items-center gap-1">
+        <div className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 lg:flex-wrap lg:gap-1 lg:overflow-visible lg:pb-0">
           {(
             [
               { id: 'all' as FilterTab, label: '全部' },
@@ -465,7 +465,7 @@ export const SchedulePanel: React.FC<SchedulePanelProps> = ({
                 key={tab.id}
                 type="button"
                 onClick={() => setFilterTab(tab.id)}
-                className={`inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold transition whitespace-nowrap ${
+                className={`inline-flex min-h-[30px] shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold transition lg:min-h-0 ${
                   active
                     ? isGold
                       ? 'border-[#C99415] bg-[#C99415] text-[#FFFDF8]'
@@ -605,7 +605,7 @@ export const SchedulePanel: React.FC<SchedulePanelProps> = ({
                   ? '将按当前状态智能补齐 AP 并直接开启本周期实时演绎'
                   : '开启本周期实时校园与课堂演绎'
               }
-              className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#1E4D3B] py-2.5 text-sm font-bold text-[#FAF6EE] shadow-sm transition hover:bg-[#2B674F] active:scale-[0.99]"
+              className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#1E4D3B] py-2.5 text-sm font-bold text-[#FAF6EE] shadow-sm transition hover:bg-[#2B674F] active:scale-[0.99]"
             >
               {schedule.apUsed === 0 ? (
                 <>

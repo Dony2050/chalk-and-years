@@ -51,21 +51,21 @@ export const CardDuelModal: React.FC<CardDuelModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#2B2620]/60 p-3 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#2B2620]/60 p-2.5 backdrop-blur-[2px] sm:p-3"
       role="dialog"
       aria-modal="true"
       aria-label={duel.title}
     >
-      <div className="paper-surface animate-fade-in-up flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border-[2.5px] border-[#1E4D3B] shadow-2xl">
+      <div className="paper-surface animate-fade-in-up flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border-[2.5px] border-[#1E4D3B] shadow-2xl">
         {/* Top Chalkboard Stage Header */}
-        <div className="chalkboard-panel relative rounded-none border-x-0 border-t-0 border-b-[4px] border-b-[#B67D47] px-5 py-3.5 text-[#FAF6EE]">
+        <div className="chalkboard-panel relative shrink-0 rounded-none border-x-0 border-t-0 border-b-[4px] border-b-[#B67D47] px-3.5 py-2.5 text-[#FAF6EE] sm:px-5 sm:py-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <div className="flex items-center gap-2">
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                 <span className="rounded bg-[#F5C451] px-2 py-0.5 text-[11px] font-bold text-[#3E2C06]">
                   {DUEL_TYPE_LABELS[duel.type]}
                 </span>
-                <span className="text-xs text-[#E4EDE7]">
+                <span className="text-xs text-[#E4EDE7] tabular-nums">
                   第 {duel.turn} / {duel.maxTurns} 回合
                 </span>
                 {duel.lastTag && !duel.finished && (
@@ -75,25 +75,25 @@ export const CardDuelModal: React.FC<CardDuelModalProps> = ({
                   </span>
                 )}
               </div>
-              <h2 className="font-chalk mt-1 text-xl font-bold tracking-wide text-[#FFFDF8]">
+              <h2 className="font-chalk mt-1 text-base font-bold leading-snug tracking-wide text-[#FFFDF8] sm:text-xl">
                 {duel.title}
               </h2>
-              <p className="text-xs text-[#CFE0D6]">{duel.subtitle}</p>
+              <p className="text-[11px] text-[#CFE0D6] sm:text-xs">{duel.subtitle}</p>
             </div>
 
             {/* Score meter */}
-            <div className="min-w-[200px] rounded-xl border border-white/15 bg-black/20 px-3.5 py-2">
-              <div className="flex items-baseline justify-between gap-2 text-xs">
+            <div className="w-full rounded-xl border border-white/15 bg-black/20 px-3 py-1.5 sm:w-auto sm:min-w-[200px] sm:px-3.5 sm:py-2">
+              <div className="flex items-baseline justify-between gap-2 text-[11px] sm:text-xs">
                 <span className="text-[#CFE0D6]">评委 / 现场认可度</span>
-                <span className="text-base font-black text-[#F5C451] tabular-nums">
+                <span className="text-sm font-black text-[#F5C451] tabular-nums sm:text-base">
                   {Math.round(duel.score)}
-                  <span className="text-xs font-normal text-[#CFE0D6]">
+                  <span className="text-[11px] font-normal text-[#CFE0D6] sm:text-xs">
                     {' '}
                     / {Math.round(duel.targetScore)}
                   </span>
                 </span>
               </div>
-              <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-white/15">
+              <div className="mt-1 h-2 overflow-hidden rounded-full bg-white/15 sm:mt-1.5 sm:h-2.5">
                 <div
                   className="h-full rounded-full bg-gradient-to-r from-[#F5C451] to-[#6EE7B7] transition-all duration-300"
                   style={{ width: `${progressPct}%` }}
@@ -103,43 +103,43 @@ export const CardDuelModal: React.FC<CardDuelModalProps> = ({
           </div>
 
           {/* 3 duel gauges */}
-          <div className="mt-3 grid grid-cols-3 gap-3 text-xs">
-            <div className="flex items-center gap-2 rounded-lg bg-black/15 px-2.5 py-1.5">
-              <Focus className="h-3.5 w-3.5 text-[#F5C451]" />
-              <span className="text-[#CFE0D6]">专注</span>
-              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/15">
+          <div className="mt-2.5 grid grid-cols-3 gap-1.5 text-[10.5px] sm:mt-3 sm:gap-3 sm:text-xs">
+            <div className="flex min-w-0 items-center gap-1.5 rounded-lg bg-black/15 px-1.5 py-1 sm:gap-2 sm:px-2.5 sm:py-1.5">
+              <Focus className="hidden h-3.5 w-3.5 shrink-0 text-[#F5C451] sm:block" />
+              <span className="shrink-0 text-[#CFE0D6]">专注</span>
+              <div className="h-1.5 min-w-[16px] flex-1 overflow-hidden rounded-full bg-white/15">
                 <div
                   className="h-full rounded-full bg-[#F5C451] transition-all"
                   style={{ width: `${Math.max(0, Math.min(100, duel.focus))}%` }}
                 />
               </div>
-              <span className="w-7 text-right font-bold tabular-nums">{Math.round(duel.focus)}</span>
+              <span className="shrink-0 text-right font-bold tabular-nums">{Math.round(duel.focus)}</span>
             </div>
 
-            <div className="flex items-center gap-2 rounded-lg bg-black/15 px-2.5 py-1.5">
-              <Shield className="h-3.5 w-3.5 text-[#7DD3FC]" />
-              <span className="text-[#CFE0D6]">控场</span>
-              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/15">
+            <div className="flex min-w-0 items-center gap-1.5 rounded-lg bg-black/15 px-1.5 py-1 sm:gap-2 sm:px-2.5 sm:py-1.5">
+              <Shield className="hidden h-3.5 w-3.5 shrink-0 text-[#7DD3FC] sm:block" />
+              <span className="shrink-0 text-[#CFE0D6]">控场</span>
+              <div className="h-1.5 min-w-[16px] flex-1 overflow-hidden rounded-full bg-white/15">
                 <div
                   className="h-full rounded-full bg-[#7DD3FC] transition-all"
                   style={{ width: `${Math.max(0, Math.min(100, duel.control))}%` }}
                 />
               </div>
-              <span className="w-7 text-right font-bold tabular-nums">
+              <span className="shrink-0 text-right font-bold tabular-nums">
                 {Math.round(duel.control)}
               </span>
             </div>
 
-            <div className="flex items-center gap-2 rounded-lg bg-black/15 px-2.5 py-1.5">
-              <Heart className="h-3.5 w-3.5 text-[#FDA4AF]" />
-              <span className="text-[#CFE0D6]">共情</span>
-              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/15">
+            <div className="flex min-w-0 items-center gap-1.5 rounded-lg bg-black/15 px-1.5 py-1 sm:gap-2 sm:px-2.5 sm:py-1.5">
+              <Heart className="hidden h-3.5 w-3.5 shrink-0 text-[#FDA4AF] sm:block" />
+              <span className="shrink-0 text-[#CFE0D6]">共情</span>
+              <div className="h-1.5 min-w-[16px] flex-1 overflow-hidden rounded-full bg-white/15">
                 <div
                   className="h-full rounded-full bg-[#FDA4AF] transition-all"
                   style={{ width: `${Math.max(0, Math.min(100, duel.empathy))}%` }}
                 />
               </div>
-              <span className="w-7 text-right font-bold tabular-nums">
+              <span className="shrink-0 text-right font-bold tabular-nums">
                 {Math.round(duel.empathy)}
               </span>
             </div>
@@ -148,8 +148,8 @@ export const CardDuelModal: React.FC<CardDuelModalProps> = ({
 
         {/* Finished result view */}
         {duel.finished ? (
-          <div className="flex flex-1 flex-col items-center justify-center p-6 text-center">
-            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#FDF0C7] text-[#B4690E]">
+          <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto p-4 text-center sm:p-6">
+            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-[#FDF0C7] text-[#B4690E]">
               {duel.resultTier === 'legendary' || duel.resultTier === 'excellent' ? (
                 <Trophy className="h-8 w-8" />
               ) : (
@@ -179,7 +179,7 @@ export const CardDuelModal: React.FC<CardDuelModalProps> = ({
             <button
               type="button"
               onClick={onCloseDuel}
-              className="mt-5 inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#1E4D3B] px-6 py-2.5 text-sm font-bold text-[#FAF6EE] transition hover:bg-[#2B674F]"
+              className="mt-5 inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#1E4D3B] px-6 py-2.5 text-sm font-bold text-[#FAF6EE] transition hover:bg-[#2B674F]"
             >
               <X className="h-4 w-4" />
               结束本场并领取收获
@@ -187,31 +187,32 @@ export const CardDuelModal: React.FC<CardDuelModalProps> = ({
           </div>
         ) : (
           /* Active play area */
-          <div className="flex min-h-0 flex-1 flex-col">
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
             {/* Compact log ticker */}
-            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#DFD1B8] bg-[#F1E8D8]/65 px-5 py-2 text-xs text-[#5C4E3E]">
-              <div className="truncate">
+            <div className="order-1 flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#DFD1B8] bg-[#F1E8D8]/65 px-3.5 py-1.5 text-[11px] text-[#5C4E3E] sm:flex-nowrap sm:px-5 sm:py-2 sm:text-xs">
+              <div className="min-w-0 flex-1 truncate">
                 {duel.log[duel.log.length - 1] ?? '请从手牌中选择本回合要施展的教学策略卡。'}
               </div>
-              <div className="shrink-0 text-[11px] text-[#8C5E32] tabular-nums">
+              <div className="shrink-0 text-[10.5px] text-[#8C5E32] tabular-nums sm:text-[11px]">
                 牌库 {duel.drawPile.length} · 弃牌 {duel.discardPile.length}
               </div>
             </div>
 
-            {/* Energy bar + End turn */}
-            <div className="flex shrink-0 items-center justify-between px-5 pt-3">
-              <div className="flex items-center gap-2">
+            {/* Energy bar + End turn: pinned bottom bar on < lg, top bar above cards on lg+ */}
+            <div className="order-3 flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[#DFD1B8] bg-[#FAF6EE] px-3.5 py-2.5 sm:px-5 lg:order-2 lg:border-t-0 lg:bg-transparent lg:pt-3 lg:pb-0">
+              <div className="flex items-center gap-1.5 sm:gap-2">
                 <span className="inline-flex items-center gap-1 text-xs font-bold text-[#1E4D3B]">
                   <Zap className="h-4 w-4 text-[#D99100]" />
-                  讲台能量
+                  <span className="hidden sm:inline">讲台能量</span>
+                  <span className="sm:hidden">能量</span>
                 </span>
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1 sm:gap-1.5">
                   {Array.from({ length: duel.maxEnergy }).map((_, idx) => {
                     const filled = idx < duel.energy;
                     return (
                       <span
                         key={idx}
-                        className={`flex h-6 w-6 items-center justify-center rounded-full border-2 text-[11px] font-black transition ${
+                        className={`flex h-5 w-5 items-center justify-center rounded-full border-2 text-[10px] font-black transition sm:h-6 sm:w-6 sm:text-[11px] ${
                           filled
                             ? 'border-[#C99415] bg-[#F5C451] text-[#3E2C06] shadow-xs'
                             : 'border-[#DFD1B8] bg-[#F1E8D8] text-[#B3A48E]'
@@ -230,16 +231,16 @@ export const CardDuelModal: React.FC<CardDuelModalProps> = ({
               <button
                 type="button"
                 onClick={onEndTurn}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#C28A52] bg-[#FFFDF8] px-4 py-1.5 text-xs font-bold text-[#8C5E32] shadow-xs transition hover:bg-[#FDF0C7] active:scale-[0.98]"
+                className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#C28A52] bg-[#FFFDF8] px-4 py-1.5 text-xs font-bold text-[#8C5E32] shadow-xs transition hover:bg-[#FDF0C7] active:scale-[0.98] lg:min-h-0"
               >
                 <SkipForward className="h-3.5 w-3.5" />
                 {duel.turn >= duel.maxTurns ? '结算本场' : '结束回合'}
               </button>
             </div>
 
-            {/* Fanned strategy cards hand */}
-            <div className="flex-1 overflow-x-auto overflow-y-auto px-5 py-4">
-              <div className="flex min-w-max items-stretch justify-center gap-3 pb-2">
+            {/* Strategy cards hand: grid-cols-1/2 on mobile/tablet, fanned row on lg+ */}
+            <div className="order-2 min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 py-3 sm:px-5 sm:py-4 lg:order-3 lg:overflow-x-auto">
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:flex lg:min-w-max lg:items-stretch lg:justify-center lg:gap-3 lg:pb-2">
                 {duel.hand.map((cardId, idx) => {
                   const def: TeachingCardDef | undefined = getCard(cardId);
                   if (!def) return null;
@@ -258,14 +259,12 @@ export const CardDuelModal: React.FC<CardDuelModalProps> = ({
                       type="button"
                       disabled={!affordable}
                       onClick={() => onPlayCard(idx)}
-                      style={{
-                        transform: `rotate(${tilt}deg)`,
-                      }}
-                      className={`group flex w-[178px] shrink-0 cursor-pointer flex-col rounded-2xl border-2 p-3 text-left transition duration-200 ${
+                      style={{ '--card-tilt': `${tilt}deg` } as React.CSSProperties}
+                      className={`group flex w-full cursor-pointer flex-col rounded-2xl border-2 p-3 text-left transition duration-200 lg:w-[178px] lg:shrink-0 lg:[rotate:var(--card-tilt)] ${
                         hasSynergy
-                          ? 'border-[#D99100] bg-[#FFFDF4] ring-2 ring-[#F5C451]/70 hover:-translate-y-2.5'
+                          ? 'border-[#D99100] bg-[#FFFDF4] ring-2 ring-[#F5C451]/70 lg:hover:-translate-y-2.5'
                           : affordable
-                            ? 'border-[#C28A52] bg-[#FFFDF8] hover:-translate-y-2.5 hover:border-[#1E4D3B] hover:shadow-lg'
+                            ? 'border-[#C28A52] bg-[#FFFDF8] hover:border-[#1E4D3B] hover:shadow-lg lg:hover:-translate-y-2.5'
                             : 'cursor-not-allowed border-[#DFD1B8] bg-[#F1E8D8]/70 opacity-60'
                       }`}
                     >

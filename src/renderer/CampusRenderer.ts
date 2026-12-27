@@ -64,6 +64,7 @@ export interface CampusRendererCallbacks {
   onClickObject?: (guid: string) => void;
   onPlaceObject?: (defId: string, scene: SceneId, tileX: number, tileY: number) => void;
   onHoverChange?: (info: HoverInfo | null) => void;
+  onZoomChange?: (zoom: number) => void;
 }
 
 interface SmoothPos {
@@ -174,16 +175,26 @@ export class CampusRenderer {
   // 相机状态
   private zoom = 1.05;
   private userZoomed = false;
+  private lastReportedZoom = -1;
   private panX = 0;
   private panY = 0;
+  private wasHidden = false;
 
-  // 指针交互
+  // 多点指针与触控手势交互
+  private activePointers = new Map<number, { x: number; y: number; pointerType: string }>();
+  private singlePointerId: number | null = null;
   private isDragging = false;
   private dragMoved = false;
   private dragStartX = 0;
   private dragStartY = 0;
   private panStartX = 0;
   private panStartY = 0;
+  private pinchActive = false;
+  private pinchInitialDist = 0;
+  private pinchInitialZoom = 1;
+  private pinchLastMidX = 0;
+  private pinchLastMidY = 0;
+  private suppressTapUntilAllUp = false;
   private pointerX = -999;
   private pointerY = -999;
   private hoverTile: { gx: number; gy: number } | null = null;
@@ -192,6 +203,14 @@ export class CampusRenderer {
 
   // 建造/布置模式
   private buildDefId: string | null = null;
+  private invalidPlaceFlash: {
+    scene: SceneId;
+    tx: number;
+    ty: number;
+    w: number;
+    h: number;
+    until: number;
+  } | null = null;
 
   // 角色平滑插值缓存
   private smoothActors = new Map<string, SmoothPos>();
@@ -205,7 +224,9 @@ export class CampusRenderer {
   private boundPointerDown: (e: PointerEvent) => void;
   private boundPointerMove: (e: PointerEvent) => void;
   private boundPointerUp: (e: PointerEvent) => void;
-  private boundPointerLeave: () => void;
+  private boundPointerCancel: (e: PointerEvent) => void;
+  private boundPointerLeave: (e: PointerEvent) => void;
+  private boundWindowBlur: () => void;
   private boundWheel: (e: WheelEvent) => void;
 
   constructor(
@@ -225,7 +246,9 @@ export class CampusRenderer {
     this.boundPointerDown = this.handlePointerDown.bind(this);
     this.boundPointerMove = this.handlePointerMove.bind(this);
     this.boundPointerUp = this.handlePointerUp.bind(this);
+    this.boundPointerCancel = this.handlePointerUp.bind(this);
     this.boundPointerLeave = this.handlePointerLeave.bind(this);
+    this.boundWindowBlur = this.resetPointerState.bind(this);
     this.boundWheel = this.handleWheel.bind(this);
   }
 
@@ -234,6 +257,8 @@ export class CampusRenderer {
     this.canvas.addEventListener('pointerdown', this.boundPointerDown);
     window.addEventListener('pointermove', this.boundPointerMove);
     window.addEventListener('pointerup', this.boundPointerUp);
+    window.addEventListener('pointercancel', this.boundPointerCancel);
+    window.addEventListener('blur', this.boundWindowBlur);
     this.canvas.addEventListener('pointerleave', this.boundPointerLeave);
     this.canvas.addEventListener('wheel', this.boundWheel, { passive: false });
 
@@ -267,17 +292,29 @@ export class CampusRenderer {
     this.canvas.removeEventListener('pointerdown', this.boundPointerDown);
     window.removeEventListener('pointermove', this.boundPointerMove);
     window.removeEventListener('pointerup', this.boundPointerUp);
+    window.removeEventListener('pointercancel', this.boundPointerCancel);
+    window.removeEventListener('blur', this.boundWindowBlur);
     this.canvas.removeEventListener('pointerleave', this.boundPointerLeave);
     this.canvas.removeEventListener('wheel', this.boundWheel);
+    this.resetPointerState();
     this.bgCache = null;
   }
 
   public resize(): void {
     const parent = this.canvas.parentElement;
     const rect = parent ? parent.getBoundingClientRect() : this.canvas.getBoundingClientRect();
-    const nextW = Math.max(320, Math.round(rect.width || 960));
-    const nextH = Math.max(240, Math.round(rect.height || 540));
+    // 隐藏或 0 尺寸容器（例如手机端切到其他 Tab）跳过，防止误设为 320x240
+    if (rect.width < 10 || rect.height < 10) {
+      this.wasHidden = true;
+      return;
+    }
+
+    const nextW = Math.round(rect.width);
+    const nextH = Math.round(rect.height);
     const nextDpr = Math.min(2, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1);
+    const sizeChanged = Math.abs(nextW - this.viewW) > 12 || Math.abs(nextH - this.viewH) > 12;
+    const recovering = this.wasHidden;
+    this.wasHidden = false;
 
     this.viewW = nextW;
     this.viewH = nextH;
@@ -296,11 +333,15 @@ export class CampusRenderer {
     const clamped = clampCameraPan(this.panX, this.panY, nextW, nextH, spec.width, spec.height, this.zoom);
     this.panX = clamped.x;
     this.panY = clamped.y;
-    this.bgCacheKey = '';
+    if (recovering || sizeChanged || this.bgCacheKey !== '') {
+      this.bgCacheKey = '';
+    }
+    this.reportZoomChange(recovering);
   }
 
   public setBuildMode(defId: string | null): void {
     this.buildDefId = defId;
+    this.invalidPlaceFlash = null;
     this.canvas.style.cursor = defId ? 'crosshair' : 'grab';
     this.lastHoverKey = '';
   }
@@ -317,6 +358,7 @@ export class CampusRenderer {
     this.panX = clamped.x;
     this.panY = clamped.y;
     this.bgCacheKey = '';
+    this.reportZoomChange();
   }
 
   public resetCamera(): void {
@@ -326,6 +368,25 @@ export class CampusRenderer {
     this.panX = 0;
     this.panY = 0;
     this.bgCacheKey = '';
+    this.reportZoomChange(true);
+  }
+
+  private reportZoomChange(force = false): void {
+    if (!this.callbacks.onZoomChange) return;
+    if (force || Math.abs(this.zoom - this.lastReportedZoom) >= 0.01) {
+      this.lastReportedZoom = this.zoom;
+      this.callbacks.onZoomChange(Number(this.zoom.toFixed(3)));
+    }
+  }
+
+  private resetPointerState(): void {
+    this.activePointers.clear();
+    this.singlePointerId = null;
+    this.isDragging = false;
+    this.dragMoved = false;
+    this.pinchActive = false;
+    this.suppressTapUntilAllUp = false;
+    this.canvas.style.cursor = this.buildDefId ? 'crosshair' : 'grab';
   }
 
   public pushFloatingText(scene: SceneId, tileX: number, tileY: number, text: string, color: string): void {
@@ -341,30 +402,112 @@ export class CampusRenderer {
   // --------------------------------------------------------------------------
 
   private handlePointerDown(e: PointerEvent): void {
-    if (e.button !== 0) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
     const rect = this.canvas.getBoundingClientRect();
-    this.pointerX = e.clientX - rect.left;
-    this.pointerY = e.clientY - rect.top;
-    this.isDragging = true;
-    this.dragMoved = false;
-    this.dragStartX = e.clientX;
-    this.dragStartY = e.clientY;
-    this.panStartX = this.panX;
-    this.panStartY = this.panY;
-    if (!this.buildDefId) {
-      this.canvas.style.cursor = 'grabbing';
+    this.activePointers.set(e.pointerId, {
+      x: e.clientX,
+      y: e.clientY,
+      pointerType: e.pointerType,
+    });
+
+    if (this.activePointers.size === 1) {
+      this.pointerX = e.clientX - rect.left;
+      this.pointerY = e.clientY - rect.top;
+      this.singlePointerId = e.pointerId;
+      this.isDragging = true;
+      this.dragMoved = false;
+      this.dragStartX = e.clientX;
+      this.dragStartY = e.clientY;
+      this.panStartX = this.panX;
+      this.panStartY = this.panY;
+      if (!this.buildDefId && e.pointerType !== 'touch') {
+        this.canvas.style.cursor = 'grabbing';
+      }
+    } else if (this.activePointers.size === 2) {
+      const pts = Array.from(this.activePointers.values());
+      const p1 = pts[0]!;
+      const p2 = pts[1]!;
+      this.pinchActive = true;
+      this.suppressTapUntilAllUp = true;
+      this.isDragging = false;
+      this.dragMoved = true;
+      this.pinchInitialDist = Math.max(10, Math.hypot(p2.x - p1.x, p2.y - p1.y));
+      this.pinchInitialZoom = this.zoom;
+      this.pinchLastMidX = (p1.x + p2.x) * 0.5;
+      this.pinchLastMidY = (p1.y + p2.y) * 0.5;
+    } else {
+      this.suppressTapUntilAllUp = true;
     }
   }
 
   private handlePointerMove(e: PointerEvent): void {
     const rect = this.canvas.getBoundingClientRect();
-    this.pointerX = e.clientX - rect.left;
-    this.pointerY = e.clientY - rect.top;
+    if (!this.activePointers.has(e.pointerId)) {
+      if (e.pointerType !== 'touch') {
+        this.pointerX = e.clientX - rect.left;
+        this.pointerY = e.clientY - rect.top;
+      }
+      return;
+    }
 
-    if (this.isDragging) {
+    this.activePointers.set(e.pointerId, {
+      x: e.clientX,
+      y: e.clientY,
+      pointerType: e.pointerType,
+    });
+
+    if (this.pinchActive && this.activePointers.size >= 2) {
+      const pts = Array.from(this.activePointers.values());
+      const p1 = pts[0]!;
+      const p2 = pts[1]!;
+      const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+      const midX = (p1.x + p2.x) * 0.5;
+      const midY = (p1.y + p2.y) * 0.5;
+      const dMidX = midX - this.pinchLastMidX;
+      const dMidY = midY - this.pinchLastMidY;
+      this.pinchLastMidX = midX;
+      this.pinchLastMidY = midY;
+
+      const prevZoom = this.zoom;
+      const nextZoom = clampZoom(
+        this.pinchInitialZoom * (dist / Math.max(10, this.pinchInitialDist))
+      );
+      this.userZoomed = true;
+      const localMidX = midX - rect.left;
+      const localMidY = midY - rect.top;
+      const dxCenter = localMidX - this.viewW * 0.5;
+      const dyCenter = localMidY - this.viewH * 0.52;
+      const ratio = nextZoom / Math.max(0.01, prevZoom);
+      const rawPanX = dxCenter - (dxCenter - this.panX) * ratio + dMidX;
+      const rawPanY = dyCenter - (dyCenter - this.panY) * ratio + dMidY;
+
+      this.zoom = nextZoom;
+      const spec = SCENE_MAPS[this.getState().activeScene];
+      const clamped = clampCameraPan(
+        rawPanX,
+        rawPanY,
+        this.viewW,
+        this.viewH,
+        spec.width,
+        spec.height,
+        this.zoom
+      );
+      this.panX = clamped.x;
+      this.panY = clamped.y;
+      if (Math.abs(nextZoom - prevZoom) > 0.002) {
+        this.bgCacheKey = '';
+      }
+      this.reportZoomChange();
+      return;
+    }
+
+    if (this.isDragging && e.pointerId === this.singlePointerId) {
+      this.pointerX = e.clientX - rect.left;
+      this.pointerY = e.clientY - rect.top;
       const dx = e.clientX - this.dragStartX;
       const dy = e.clientY - this.dragStartY;
-      if (Math.hypot(dx, dy) > 6) {
+      const moveThreshold = e.pointerType === 'touch' ? 10 : 6;
+      if (Math.hypot(dx, dy) >= moveThreshold) {
         this.dragMoved = true;
       }
       if (this.dragMoved) {
@@ -385,15 +528,70 @@ export class CampusRenderer {
   }
 
   private handlePointerUp(e: PointerEvent): void {
-    if (!this.isDragging) return;
-    const wasClick = !this.dragMoved;
+    const isCancel = e.type === 'pointercancel';
+    const tracked = this.activePointers.get(e.pointerId);
+    this.activePointers.delete(e.pointerId);
+    if (!tracked) return;
+
+    if (this.pinchActive) {
+      if (this.activePointers.size < 2) {
+        this.pinchActive = false;
+        if (this.activePointers.size === 1) {
+          const [remId, remPos] = this.activePointers.entries().next().value as [
+            number,
+            { x: number; y: number; pointerType: string },
+          ];
+          this.singlePointerId = remId;
+          this.isDragging = true;
+          this.dragMoved = true;
+          this.dragStartX = remPos.x;
+          this.dragStartY = remPos.y;
+          this.panStartX = this.panX;
+          this.panStartY = this.panY;
+        } else {
+          this.isDragging = false;
+          this.singlePointerId = null;
+          this.suppressTapUntilAllUp = false;
+          this.pointerX = -999;
+          this.pointerY = -999;
+          this.hoverTile = null;
+        }
+      }
+      return;
+    }
+
+    if (e.pointerId !== this.singlePointerId) {
+      if (this.activePointers.size === 0) {
+        this.suppressTapUntilAllUp = false;
+      }
+      return;
+    }
+
+    const isTouch = tracked.pointerType === 'touch';
+    const wasTap = !isCancel && !this.dragMoved && !this.suppressTapUntilAllUp;
     this.isDragging = false;
+    this.singlePointerId = null;
+    if (this.activePointers.size === 0) {
+      this.suppressTapUntilAllUp = false;
+    }
     this.canvas.style.cursor = this.buildDefId ? 'crosshair' : this.hoveredGuid ? 'pointer' : 'grab';
 
-    if (!wasClick) return;
     const rect = this.canvas.getBoundingClientRect();
     const sx = e.clientX - rect.left;
     const sy = e.clientY - rect.top;
+
+    if (isTouch) {
+      this.pointerX = -999;
+      this.pointerY = -999;
+      this.hoverTile = null;
+      this.hoveredGuid = null;
+      if (this.lastHoverKey !== '') {
+        this.lastHoverKey = '';
+        this.callbacks.onHoverChange?.(null);
+      }
+    }
+
+    if (!wasTap) return;
     if (sx < 0 || sy < 0 || sx > rect.width || sy > rect.height) return;
 
     const state = this.getState();
@@ -401,20 +599,43 @@ export class CampusRenderer {
     const spec = SCENE_MAPS[scene];
     const origin = computeMapOrigin(this.viewW, this.viewH, spec.width, spec.height, this.zoom, this.panX, this.panY, spec.wallHeight);
 
-    // 建造模式下点击地面放置
+    // 建造模式下轻点绿框空地直接放置（不依赖 PC hover）
     if (this.buildDefId) {
       const gp = screenToGrid(sx, sy, origin.x, origin.y, this.zoom);
       const tx = Math.floor(gp.gx);
       const ty = Math.floor(gp.gy);
       const check = this.checkPlacement(state, this.buildDefId, scene, tx, ty);
       if (check.valid) {
+        this.invalidPlaceFlash = null;
         this.callbacks.onPlaceObject?.(this.buildDefId, scene, tx, ty);
+      } else {
+        const w = Math.max(1, check.def?.widthTiles ?? 1);
+        const h = Math.max(1, check.def?.heightTiles ?? 1);
+        const clampedX = Math.max(0, Math.min(spec.width - 1, tx));
+        const clampedY = Math.max(0, Math.min(spec.height - 1, ty));
+        if (isInsideMap(tx, ty, spec.width, spec.height)) {
+          this.invalidPlaceFlash = {
+            scene,
+            tx,
+            ty,
+            w,
+            h,
+            until: this.animTime + 0.55,
+          };
+        }
+        this.fx.pushFloatingText(
+          scene,
+          clampedX + 0.5,
+          clampedY + 0.5,
+          check.reason || '此处无法摆放',
+          '#D64545'
+        );
       }
       return;
     }
 
-    // 普通模式：优先检测最前景命中的学生/家具
-    const hit = this.pickHit(sx, sy);
+    // 普通模式：触控自动放宽热区并优先选离点击点最近的前景目标
+    const hit = this.pickHit(sx, sy, isTouch);
     if (hit) {
       if (hit.kind === 'student') {
         this.callbacks.onClickStudent?.(hit.guid);
@@ -424,7 +645,8 @@ export class CampusRenderer {
     }
   }
 
-  private handlePointerLeave(): void {
+  private handlePointerLeave(e: PointerEvent): void {
+    if (e.pointerType === 'touch' || this.activePointers.size > 0) return;
     this.pointerX = -999;
     this.pointerY = -999;
     this.hoverTile = null;
@@ -444,15 +666,30 @@ export class CampusRenderer {
     this.setCameraZoom(this.zoom * factor);
   }
 
-  private pickHit(sx: number, sy: number): HitBox | null {
-    // 从最前景 (depth 最大) 往后检测
+  private pickHit(sx: number, sy: number, isTouch = false): HitBox | null {
+    const pad = isTouch ? 12 : 0;
     let best: HitBox | null = null;
+    let bestDist = Infinity;
     for (const h of this.hitBoxes) {
-      const dx = (sx - h.cx) / Math.max(1, h.rx);
-      const dy = (sy - h.cy) / Math.max(1, h.ry);
-      if (dx * dx + dy * dy <= 1.0) {
-        if (!best || h.depth >= best.depth) {
+      const rx = Math.max(1, h.rx + pad);
+      const ry = Math.max(1, h.ry + pad);
+      const dx = (sx - h.cx) / rx;
+      const dy = (sy - h.cy) / ry;
+      const normDist = dx * dx + dy * dy;
+      if (normDist <= 1.0) {
+        if (isTouch) {
+          if (
+            !best ||
+            (Math.abs(normDist - bestDist) < 0.06
+              ? h.depth > best.depth
+              : normDist < bestDist)
+          ) {
+            best = h;
+            bestDist = normDist;
+          }
+        } else if (!best || h.depth >= best.depth) {
           best = h;
+          bestDist = normDist;
         }
       }
     }
@@ -497,6 +734,18 @@ export class CampusRenderer {
   // --------------------------------------------------------------------------
 
   private renderFrame(dt: number): void {
+    const parent = this.canvas.parentElement;
+    if (parent && (parent.clientWidth < 10 || parent.clientHeight < 10)) {
+      this.wasHidden = true;
+      return;
+    }
+    if (this.wasHidden || this.canvas.width === 0 || this.canvas.height === 0) {
+      this.resize();
+      if (this.wasHidden || this.canvas.width === 0 || this.canvas.height === 0) {
+        return;
+      }
+    }
+
     const ctx = this.ctx;
     const state = this.getState();
     const scene = state.activeScene;
@@ -511,8 +760,10 @@ export class CampusRenderer {
       this.smoothActors.clear();
       this.bgCacheKey = '';
       this.hoveredGuid = null;
+      this.invalidPlaceFlash = null;
       if (!this.userZoomed) {
         this.zoom = computeFitZoom(this.viewW, this.viewH, spec.width, spec.height);
+        this.reportZoomChange();
       }
     }
 
@@ -659,9 +910,25 @@ export class CampusRenderer {
       item.draw();
     }
 
-    // 5. 建造模式幽灵预览
+    // 5. 建造模式幽灵预览与无效放置红框闪烁提醒
     if (this.buildDefId && this.hoverTile) {
       this.drawBuildGhost(ctx, state, scene, this.buildDefId, this.hoverTile.gx, this.hoverTile.gy, origin.x, origin.y);
+    }
+    if (this.invalidPlaceFlash) {
+      if (this.invalidPlaceFlash.scene === scene && this.animTime < this.invalidPlaceFlash.until) {
+        const f = this.invalidPlaceFlash;
+        const pulse = 0.25 + 0.25 * Math.sin(this.animTime * 28);
+        ctx.save();
+        traceIsoRect(ctx, f.tx, f.ty, f.w, f.h, origin.x, origin.y, this.zoom, 0.9);
+        ctx.fillStyle = `rgba(214, 69, 69, ${pulse.toFixed(3)})`;
+        ctx.fill();
+        ctx.strokeStyle = '#B82E2E';
+        ctx.lineWidth = Math.max(2, 2.6 * this.zoom);
+        ctx.stroke();
+        ctx.restore();
+      } else {
+        this.invalidPlaceFlash = null;
+      }
     }
 
     // 6. 窗边斜射金色阳光柱（位于地板家具之上，轻透暖光）

@@ -97,28 +97,28 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#2B2620]/45 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#2B2620]/45 p-2.5 backdrop-blur-[2px] sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="存档与读档"
     >
-      <div className="paper-surface animate-fade-in-up flex max-h-[88vh] w-full max-w-2xl flex-col rounded-2xl border-2 border-[#C28A52] shadow-2xl">
-        <div className="flex items-center justify-between border-b border-[#DFD1B8] px-6 py-4">
-          <div>
-            <h2 className="font-serif-title text-xl font-bold text-[#1E4D3B]">教案档案 · 存档管理</h2>
-            <p className="text-xs text-[#6E6254]">支持浏览器本地多槽存档与 JSON 导出迁移</p>
+      <div className="paper-surface animate-fade-in-up flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border-2 border-[#C28A52] shadow-2xl">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#DFD1B8] px-4 py-3 sm:px-6 sm:py-4">
+          <div className="min-w-0">
+            <h2 className="font-serif-title text-lg font-bold text-[#1E4D3B] sm:text-xl">教案档案 · 存档管理</h2>
+            <p className="text-[11px] text-[#6E6254] sm:text-xs">支持浏览器本地多槽存档与 JSON 导出迁移</p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="cursor-pointer rounded-lg p-1.5 text-[#6E6254] transition hover:bg-[#F1E8D8] hover:text-[#2B2620]"
+            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#6E6254] transition hover:bg-[#F1E8D8] hover:text-[#2B2620]"
             aria-label="关闭"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="overflow-y-auto px-6 py-4 space-y-2.5">
+        <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-3.5 py-3 sm:px-6 sm:py-4">
           {FIXED_SLOTS.map((slotId, index) => {
             const meta = slotMap.get(slotId);
             const isAuto = slotId === 'auto';
@@ -128,7 +128,7 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
             return (
               <div
                 key={slotId}
-                className={`soft-card flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3 ${
+                className={`soft-card flex flex-wrap items-center justify-between gap-2.5 rounded-xl px-3 py-2.5 sm:gap-3 sm:px-4 sm:py-3 ${
                   isAuto ? 'border-[#C28A52]/70 bg-[#FDF0C7]/35' : ''
                 }`}
               >
@@ -166,13 +166,13 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
                   )}
                 </div>
 
-                <div className="flex items-center gap-1.5">
+                <div className="flex shrink-0 items-center gap-1.5">
                   {canSaveCurrent && !isAuto && (
                     <button
                       type="button"
                       disabled={busy}
                       onClick={() => void handleSave(slotId, label)}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#1E4D3B] bg-[#1E4D3B] px-3 py-1.5 text-xs font-semibold text-[#FAF6EE] transition hover:bg-[#2B674F] disabled:opacity-50"
+                      className="inline-flex min-h-[36px] cursor-pointer items-center gap-1 rounded-lg border border-[#1E4D3B] bg-[#1E4D3B] px-3 py-1.5 text-xs font-semibold text-[#FAF6EE] transition hover:bg-[#2B674F] disabled:opacity-50 sm:min-h-0"
                     >
                       <Save className="h-3.5 w-3.5" />
                       {meta ? '覆盖' : '保存'}
@@ -185,7 +185,7 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
                         type="button"
                         disabled={busy}
                         onClick={() => void handleLoad(slotId)}
-                        className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#C28A52] bg-[#FFFDF8] px-3 py-1.5 text-xs font-semibold text-[#8C5E32] transition hover:bg-[#FDF0C7]/60 disabled:opacity-50"
+                        className="inline-flex min-h-[36px] cursor-pointer items-center gap-1 rounded-lg border border-[#C28A52] bg-[#FFFDF8] px-3 py-1.5 text-xs font-semibold text-[#8C5E32] transition hover:bg-[#FDF0C7]/60 disabled:opacity-50 sm:min-h-0"
                       >
                         <FolderOpen className="h-3.5 w-3.5" />
                         读取
@@ -194,7 +194,7 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
                         type="button"
                         disabled={busy}
                         onClick={() => void handleDelete(slotId)}
-                        className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-[#E7B5B0] bg-[#FCE8E6]/60 p-1.5 text-[#B52B2B] transition hover:bg-[#FCE8E6] disabled:opacity-50"
+                        className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-[#E7B5B0] bg-[#FCE8E6]/60 p-1.5 text-[#B52B2B] transition hover:bg-[#FCE8E6] disabled:opacity-50 sm:h-auto sm:w-auto"
                         title="删除存档"
                         aria-label={`删除${label}`}
                       >
@@ -214,13 +214,13 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-b-[14px] border-t border-[#DFD1B8] bg-[#F1E8D8]/60 px-6 py-3.5">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-b-[14px] border-t border-[#DFD1B8] bg-[#F1E8D8]/60 px-4 py-3 sm:px-6 sm:py-3.5">
           <div className="flex items-center gap-2">
             <button
               type="button"
               disabled={!canSaveCurrent}
               onClick={handleExport}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#C28A52] bg-[#FFFDF8] px-3.5 py-1.5 text-xs font-semibold text-[#8C5E32] transition hover:bg-[#FDF0C7]/60 disabled:cursor-not-allowed disabled:opacity-45"
+              className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#C28A52] bg-[#FFFDF8] px-3 py-1.5 text-xs font-semibold text-[#8C5E32] transition hover:bg-[#FDF0C7]/60 disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-0 sm:px-3.5"
             >
               <Download className="h-3.5 w-3.5" />
               导出 JSON
@@ -228,7 +228,7 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#1E4D3B]/40 bg-[#E3F0E9] px-3.5 py-1.5 text-xs font-semibold text-[#1E4D3B] transition hover:bg-[#D2E7DC]"
+              className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#1E4D3B]/40 bg-[#E3F0E9] px-3 py-1.5 text-xs font-semibold text-[#1E4D3B] transition hover:bg-[#D2E7DC] sm:min-h-0 sm:px-3.5"
             >
               <Upload className="h-3.5 w-3.5" />
               导入 JSON
@@ -245,7 +245,7 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="cursor-pointer rounded-lg border border-[#DFD1B8] bg-[#FFFDF8] px-4 py-1.5 text-xs font-semibold text-[#6E6254] transition hover:text-[#2B2620]"
+            className="min-h-[38px] cursor-pointer rounded-lg border border-[#DFD1B8] bg-[#FFFDF8] px-4 py-1.5 text-xs font-semibold text-[#6E6254] transition hover:text-[#2B2620] sm:min-h-0"
           >
             关闭
           </button>

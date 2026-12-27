@@ -160,33 +160,33 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
   };
 
   return (
-    <div className="paper-desk flex h-screen flex-col overflow-hidden">
+    <div className="paper-desk flex h-[100dvh] w-full flex-col overflow-hidden safe-pt">
       {/* Top header */}
-      <header className="flex h-[56px] shrink-0 items-center justify-between border-b border-[#DFD1B8] bg-[#FFFDF8]/95 px-5">
-        <div className="flex items-center gap-3">
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#DFD1B8] bg-[#FFFDF8]/95 px-3.5 py-2 sm:flex-nowrap sm:px-5 lg:h-[56px] lg:py-0">
+        <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
           <button
             type="button"
             onClick={onBack}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#DFD1B8] bg-[#FAF6EE] px-2.5 py-1.5 text-xs font-semibold text-[#5C4E3E] transition hover:bg-[#F1E8D8]"
+            className="inline-flex min-h-[34px] shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-[#DFD1B8] bg-[#FAF6EE] px-2.5 py-1.5 text-xs font-semibold text-[#5C4E3E] transition hover:bg-[#F1E8D8] lg:min-h-0"
           >
             <ChevronLeft className="h-4 w-4" />
             返回
           </button>
-          <div>
-            <h1 className="font-serif-title text-lg font-bold text-[#1E4D3B]">
+          <div className="min-w-0">
+            <h1 className="font-serif-title truncate text-base font-bold text-[#1E4D3B] sm:text-lg">
               新教师入职登记笺
             </h1>
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
-          <div className="flex rounded-lg border border-[#DFD1B8] bg-[#FAF6EE] p-0.5 text-xs">
+        <div className="flex w-full items-center gap-3 sm:w-auto">
+          <div className="grid w-full grid-cols-3 rounded-lg border border-[#DFD1B8] bg-[#FAF6EE] p-0.5 text-xs sm:flex sm:w-auto">
             {(['condensed_12y', 'standard_38y', 'sandbox'] as GameMode[]).map((m) => (
               <button
                 key={m}
                 type="button"
                 onClick={() => setMode(m)}
-                className={`cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-bold transition ${
+                className={`min-h-[32px] cursor-pointer whitespace-nowrap rounded-md px-2.5 py-1 text-[11px] font-bold transition lg:min-h-0 ${
                   mode === m ? 'bg-[#1E4D3B] text-[#FAF6EE]' : 'text-[#6E6254]'
                 }`}
               >
@@ -198,7 +198,7 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
           <button
             type="button"
             onClick={handleSubmit}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#1E4D3B] px-5 py-2 text-sm font-bold text-[#FAF6EE] shadow-sm transition hover:bg-[#2B674F] active:scale-[0.98]"
+            className="hidden cursor-pointer items-center gap-1.5 rounded-xl bg-[#1E4D3B] px-5 py-2 text-sm font-bold text-[#FAF6EE] shadow-sm transition hover:bg-[#2B674F] active:scale-[0.98] lg:inline-flex"
           >
             <GraduationCap className="h-4 w-4" />
             踏上三尺讲台
@@ -207,76 +207,79 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
       </header>
 
       {/* Main 2-column scrollable layout */}
-      <div className="flex-1 overflow-y-auto px-5 py-4">
-        <div className="mx-auto grid max-w-6xl grid-cols-1 gap-5 lg:grid-cols-[340px_1fr]">
+      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3.5 py-3.5 sm:px-5 sm:py-4">
+        <div className="mx-auto grid max-w-6xl min-w-0 grid-cols-1 gap-4 pb-2 sm:gap-5 lg:grid-cols-[340px_1fr] lg:pb-0">
           {/* Left column: Avatar Preview & Appearance & Era */}
-          <div className="space-y-4">
-            <div className="paper-surface rounded-2xl border-2 border-[#C28A52] p-4">
-              <div className="relative flex flex-col items-center rounded-xl border border-[#DFD1B8] bg-gradient-to-b from-[#CBE7F5]/65 via-[#FAF6EE] to-[#EDE2CE] py-2">
-                <canvas
-                  ref={canvasRef}
-                  style={{ width: 180, height: 210 }}
-                  className="block"
-                  aria-label="角色形象实时预览"
-                />
-                <span className="stamp-badge absolute right-2.5 top-2.5 rotate-[6deg] rounded px-1.5 py-0.5 text-[10px]">
-                  {getDegreeLabel(selectedOrigin.degree)}
-                </span>
-              </div>
+          <div className="min-w-0 space-y-3.5 sm:space-y-4">
+            <div className="paper-surface rounded-2xl border-2 border-[#C28A52] p-3.5 sm:p-4">
+              <div className="flex items-center gap-3 sm:block">
+                <div className="relative flex shrink-0 flex-col items-center rounded-xl border border-[#DFD1B8] bg-gradient-to-b from-[#CBE7F5]/65 via-[#FAF6EE] to-[#EDE2CE] px-2 py-1.5 sm:py-2">
+                  <canvas
+                    ref={canvasRef}
+                    className="block h-[126px] w-[108px] sm:h-[210px] sm:w-[180px]"
+                    aria-label="角色形象实时预览"
+                  />
+                  <span className="stamp-badge absolute right-1.5 top-1.5 rotate-[6deg] rounded px-1 py-0.5 text-[9px] sm:right-2.5 sm:top-2.5 sm:px-1.5 sm:text-[10px]">
+                    {getDegreeLabel(selectedOrigin.degree)}
+                  </span>
+                </div>
 
-              {/* Name + Gender */}
-              <div className="mt-3 flex items-center gap-2">
-                <input
-                  type="text"
-                  maxLength={8}
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="请输入姓名"
-                  className="min-w-0 flex-1 rounded-xl border border-[#C28A52] bg-[#FFFDF8] px-3 py-1.5 text-sm font-bold text-[#2B2620] outline-none focus:ring-2 focus:ring-[#1E4D3B]/30"
-                />
-                <button
-                  type="button"
-                  onClick={randomName}
-                  className="cursor-pointer rounded-xl border border-[#DFD1B8] bg-[#FAF6EE] p-2 text-[#8C5E32] hover:bg-[#F1E8D8]"
-                  title="随机姓名"
-                  aria-label="随机姓名"
-                >
-                  <Dices className="h-4 w-4" />
-                </button>
-                <div className="flex rounded-xl border border-[#DFD1B8] bg-[#FAF6EE] p-0.5 text-xs font-bold">
-                  <button
-                    type="button"
-                    onClick={() => setAppearance((a) => ({ ...a, gender: 'F' }))}
-                    className={`cursor-pointer rounded-lg px-2.5 py-1 ${
-                      appearance.gender === 'F' ? 'bg-[#D64545] text-white' : 'text-[#6E6254]'
-                    }`}
-                  >
-                    女
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setAppearance((a) => ({ ...a, gender: 'M' }))}
-                    className={`cursor-pointer rounded-lg px-2.5 py-1 ${
-                      appearance.gender === 'M' ? 'bg-[#1E4D3B] text-white' : 'text-[#6E6254]'
-                    }`}
-                  >
-                    男
-                  </button>
+                {/* Name + Gender (beside avatar on small mobile, below on sm+) */}
+                <div className="min-w-0 flex-1 space-y-2 sm:mt-3 sm:flex sm:items-center sm:gap-2 sm:space-y-0">
+                  <input
+                    type="text"
+                    maxLength={8}
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="请输入姓名"
+                    className="w-full min-w-0 rounded-xl border border-[#C28A52] bg-[#FFFDF8] px-3 py-2 text-sm font-bold text-[#2B2620] outline-none focus:ring-2 focus:ring-[#1E4D3B]/30 sm:flex-1 sm:py-1.5"
+                  />
+                  <div className="flex items-center gap-2 sm:shrink-0">
+                    <button
+                      type="button"
+                      onClick={randomName}
+                      className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-[#DFD1B8] bg-[#FAF6EE] text-[#8C5E32] hover:bg-[#F1E8D8] sm:h-auto sm:w-auto sm:p-2"
+                      title="随机姓名"
+                      aria-label="随机姓名"
+                    >
+                      <Dices className="h-4 w-4" />
+                    </button>
+                    <div className="flex flex-1 rounded-xl border border-[#DFD1B8] bg-[#FAF6EE] p-0.5 text-xs font-bold sm:flex-none">
+                      <button
+                        type="button"
+                        onClick={() => setAppearance((a) => ({ ...a, gender: 'F' }))}
+                        className={`min-h-[32px] flex-1 cursor-pointer rounded-lg px-2.5 py-1 sm:min-h-0 sm:flex-none ${
+                          appearance.gender === 'F' ? 'bg-[#D64545] text-white' : 'text-[#6E6254]'
+                        }`}
+                      >
+                        女
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAppearance((a) => ({ ...a, gender: 'M' }))}
+                        className={`min-h-[32px] flex-1 cursor-pointer rounded-lg px-2.5 py-1 sm:min-h-0 sm:flex-none ${
+                          appearance.gender === 'M' ? 'bg-[#1E4D3B] text-white' : 'text-[#6E6254]'
+                        }`}
+                      >
+                        男
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
 
               {/* Appearance pickers */}
               <div className="mt-3.5 space-y-2.5 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-[#6E6254]">肤色</span>
-                  <div className="flex gap-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="shrink-0 text-[#6E6254]">肤色</span>
+                  <div className="flex flex-wrap gap-1.5">
                     {SKIN_TONES.map((c) => (
                       <button
                         key={c}
                         type="button"
                         onClick={() => setAppearance((a) => ({ ...a, skinTone: c }))}
                         style={{ backgroundColor: c }}
-                        className={`h-5 w-5 cursor-pointer rounded-full border-2 ${
+                        className={`h-6 w-6 cursor-pointer rounded-full border-2 sm:h-5 sm:w-5 ${
                           appearance.skinTone === c ? 'border-[#1E4D3B] scale-110' : 'border-white'
                         }`}
                         aria-label={`肤色 ${c}`}
@@ -285,16 +288,16 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between">
-                  <span className="text-[#6E6254]">发型 / 发色</span>
-                  <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="shrink-0 text-[#6E6254]">发型 / 发色</span>
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <div className="flex gap-0.5 rounded-lg border border-[#DFD1B8] bg-[#FAF6EE] p-0.5">
                       {[0, 1, 2, 3, 4].map((hs) => (
                         <button
                           key={hs}
                           type="button"
                           onClick={() => setAppearance((a) => ({ ...a, hairStyle: hs }))}
-                          className={`h-5 w-5 cursor-pointer rounded text-[10px] font-bold ${
+                          className={`h-6 w-6 cursor-pointer rounded text-[10px] font-bold sm:h-5 sm:w-5 ${
                             appearance.hairStyle === hs
                               ? 'bg-[#1E4D3B] text-white'
                               : 'text-[#6E6254]'
@@ -310,7 +313,7 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
                         type="button"
                         onClick={() => setAppearance((a) => ({ ...a, hairColor: c }))}
                         style={{ backgroundColor: c }}
-                        className={`h-4 w-4 cursor-pointer rounded-full border ${
+                        className={`h-5 w-5 cursor-pointer rounded-full border sm:h-4 sm:w-4 ${
                           appearance.hairColor === c
                             ? 'border-[#1E4D3B] ring-1 ring-[#1E4D3B]'
                             : 'border-white'
@@ -321,16 +324,16 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between">
-                  <span className="text-[#6E6254]">服饰 / 眼镜</span>
-                  <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="shrink-0 text-[#6E6254]">服饰 / 眼镜</span>
+                  <div className="flex flex-wrap items-center gap-1.5">
                     {OUTFIT_COLORS.map((c) => (
                       <button
                         key={c}
                         type="button"
                         onClick={() => setAppearance((a) => ({ ...a, outfitColor: c }))}
                         style={{ backgroundColor: c }}
-                        className={`h-4 w-4 cursor-pointer rounded-full border ${
+                        className={`h-5 w-5 cursor-pointer rounded-full border sm:h-4 sm:w-4 ${
                           appearance.outfitColor === c
                             ? 'border-[#1E4D3B] ring-1 ring-[#1E4D3B]'
                             : 'border-white'
@@ -341,7 +344,7 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
                     <button
                       type="button"
                       onClick={() => setAppearance((a) => ({ ...a, glasses: !a.glasses }))}
-                      className={`ml-1 inline-flex cursor-pointer items-center gap-0.5 rounded-lg border px-2 py-0.5 text-[10px] font-bold ${
+                      className={`ml-0.5 inline-flex min-h-[28px] cursor-pointer items-center gap-0.5 rounded-lg border px-2 py-0.5 text-[10px] font-bold sm:ml-1 sm:min-h-0 ${
                         appearance.glasses
                           ? 'border-[#1E4D3B] bg-[#E3F0E9] text-[#1E4D3B]'
                           : 'border-[#DFD1B8] bg-[#FAF6EE] text-[#6E6254]'
@@ -380,10 +383,10 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
           </div>
 
           {/* Right column: Origins / Traits / School & Subject / Heirloom */}
-          <div className="space-y-4">
+          <div className="min-w-0 space-y-3.5 sm:space-y-4">
             {/* Origins */}
-            <div className="soft-card rounded-2xl p-4">
-              <div className="mb-2.5 flex items-center justify-between">
+            <div className="soft-card rounded-2xl p-3.5 sm:p-4">
+              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-1.5">
                 <h2 className="font-serif-title text-sm font-bold text-[#1E4D3B]">选择出身背景</h2>
                 <span className="text-[11px] text-[#8C5E32]">
                   当前传承点：{legacyMeta.totalPoints}
@@ -494,7 +497,7 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
               )}
 
               <div>
-                <div className="mb-1.5 flex items-center justify-between">
+                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1.5">
                   <span className="text-[11px] font-semibold text-[#6E6254]">任教学科</span>
                   <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-[#1E4D3B]">
                     <input
@@ -512,7 +515,7 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
                       key={sub.id}
                       type="button"
                       onClick={() => setSubject(sub.id)}
-                      className={`cursor-pointer rounded-lg border py-1.5 text-xs font-bold transition ${
+                      className={`min-h-[36px] cursor-pointer rounded-lg border py-1.5 text-xs font-bold transition sm:min-h-0 ${
                         subject === sub.id
                           ? 'border-[#1E4D3B] bg-[#1E4D3B] text-[#FAF6EE]'
                           : 'border-[#DFD1B8] bg-[#FAF6EE] text-[#2B2620] hover:border-[#C28A52]'
@@ -527,8 +530,8 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
             </div>
 
             {/* Trait Picker (pick 2) */}
-            <div className="soft-card rounded-2xl p-4">
-              <div className="mb-2.5 flex items-center justify-between">
+            <div className="soft-card rounded-2xl p-3.5 sm:p-4">
+              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="font-serif-title text-sm font-bold text-[#1E4D3B]">
                     性格特质（已选 {traitIds.length} / 2）
@@ -537,13 +540,13 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
                 <button
                   type="button"
                   onClick={randomRollTraits}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#C28A52] bg-[#FDF0C7] px-2.5 py-1 text-[11px] font-bold text-[#7A5000] hover:bg-[#F5C451]/60"
+                  className="inline-flex min-h-[32px] cursor-pointer items-center gap-1 rounded-lg border border-[#C28A52] bg-[#FDF0C7] px-2.5 py-1 text-[11px] font-bold text-[#7A5000] hover:bg-[#F5C451]/60 sm:min-h-0"
                 >
                   <Dices className="h-3.5 w-3.5" />
                   随机抽取
                 </button>
               </div>
-              <div className="grid max-h-[210px] grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3 xl:grid-cols-4">
+              <div className="grid grid-cols-2 gap-2 sm:max-h-[210px] sm:grid-cols-3 sm:overflow-y-auto sm:pr-1 xl:grid-cols-4">
                 {selectableTraits.map((t) => {
                   const selected = traitIds.includes(t.id);
                   const kindCls =
@@ -577,7 +580,7 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
             </div>
 
             {/* Optional Heirloom */}
-            <div className="soft-card rounded-2xl p-4">
+            <div className="soft-card rounded-2xl p-3.5 sm:p-4">
               <div className="mb-2 flex items-center justify-between">
                 <h2 className="font-serif-title flex items-center gap-1.5 text-sm font-bold text-[#1E4D3B]">
                   <Sparkles className="h-4 w-4 text-[#D49B1A]" />
@@ -624,6 +627,28 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
               </div>
             </div>
           </div>
+        </div>
+      </div>
+
+      {/* Mobile / Tablet sticky bottom confirmation bar */}
+      <div className="shrink-0 border-t border-[#DFD1B8] bg-[#FFFDF8]/95 px-3.5 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-4px_14px_rgba(43,38,32,0.08)] backdrop-blur-sm lg:hidden">
+        <div className="flex items-center justify-between gap-2.5">
+          <div className="min-w-0 flex-1 text-[11px] leading-snug text-[#5C4E3E]">
+            <div className="truncate font-bold text-[#1E4D3B]">
+              {name.trim() || '新老师'} · {eraStartYear}年 · {STAGE_LABELS[stage]}
+            </div>
+            <div className="truncate text-[10.5px] text-[#6E6254]">
+              {selectedOrigin.name} · {SCHOOL_TIER_LABELS[schoolTier]} · 特质{traitIds.length}/2
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={handleSubmit}
+            className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[#1E4D3B] px-4 py-2.5 text-sm font-bold text-[#FAF6EE] shadow-md transition hover:bg-[#2B674F] active:scale-[0.98]"
+          >
+            <GraduationCap className="h-4 w-4" />
+            踏上三尺讲台
+          </button>
         </div>
       </div>
     </div>

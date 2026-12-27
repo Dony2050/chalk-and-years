@@ -107,20 +107,20 @@ export const LiveCommandPanel: React.FC<LiveCommandPanelProps> = ({
   const logs = (liveClass.liveLogs ?? []).slice(-6).reverse();
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="flex-1 space-y-3 overflow-y-auto p-3.5">
+    <div className="flex h-full min-h-0 min-w-0 max-w-full flex-col overflow-x-hidden">
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overflow-x-hidden p-3.5 pb-6 lg:pb-3.5">
         {/* Progress Header */}
         <div className="paper-surface rounded-xl border border-[#C28A52] p-3">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
-              <span className="rounded bg-[#1E4D3B] px-2 py-0.5 text-[10px] font-bold text-[#FAF6EE]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <span className="shrink-0 rounded bg-[#1E4D3B] px-2 py-0.5 text-[10px] font-bold text-[#FAF6EE]">
                 {isHoliday ? '寒暑假期' : PHASE_SUB_LABELS[liveClass.phaseLabel]}
               </span>
-              <span className="text-xs font-bold text-[#2B2620]">
+              <span className="truncate text-xs font-bold text-[#2B2620]">
                 {isHoliday ? '自由时光进行中' : '实时课堂指挥台'}
               </span>
             </div>
-            <span className="text-xs font-black text-[#1E4D3B] tabular-nums">
+            <span className="shrink-0 text-xs font-black text-[#1E4D3B] tabular-nums">
               {Math.round(progress)}%
             </span>
           </div>
@@ -227,11 +227,11 @@ export const LiveCommandPanel: React.FC<LiveCommandPanelProps> = ({
                             <button
                               type="button"
                               onClick={() => onSelectStudent?.(st.guid)}
-                              className="cursor-pointer truncate text-xs font-bold text-[#2B2620] hover:text-[#1E4D3B] hover:underline"
+                              className="block max-w-full cursor-pointer truncate text-left text-xs font-bold text-[#2B2620] hover:text-[#1E4D3B] hover:underline"
                             >
                               {st.name}
                             </button>
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
                               <span
                                 className="rounded px-1.5 py-0.2 text-[9.5px] font-bold"
                                 style={{ backgroundColor: stateStyle.bg, color: stateStyle.color }}
@@ -255,7 +255,7 @@ export const LiveCommandPanel: React.FC<LiveCommandPanelProps> = ({
                               action: meta.action,
                             });
                           }}
-                          className={`shrink-0 cursor-pointer rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${meta.btnCls}`}
+                          className={`min-h-[34px] shrink-0 cursor-pointer whitespace-nowrap rounded-lg border px-2.5 py-1 text-[11px] font-bold transition lg:min-h-0 ${meta.btnCls}`}
                         >
                           {meta.btnLabel}
                         </button>
@@ -334,7 +334,7 @@ export const LiveCommandPanel: React.FC<LiveCommandPanelProps> = ({
                     className="flex items-start gap-1.5 text-[11px] leading-snug text-[#3B332A]"
                   >
                     <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#1E4D3B]" />
-                    <span>{line}</span>
+                    <span className="min-w-0 break-words">{line}</span>
                   </div>
                 ))
               )}
@@ -348,7 +348,7 @@ export const LiveCommandPanel: React.FC<LiveCommandPanelProps> = ({
         <button
           type="button"
           onClick={() => onDispatch({ type: 'SKIP_LIVE_CYCLE' })}
-          className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-[#C28A52] bg-[#FDF0C7] py-2.5 text-sm font-bold text-[#6E4900] transition hover:bg-[#F5C451]/70"
+          className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-[#C28A52] bg-[#FDF0C7] py-2.5 text-sm font-bold text-[#6E4900] transition hover:bg-[#F5C451]/70"
         >
           <FastForward className="h-4 w-4" />
           跳过演绎 · 进入结算

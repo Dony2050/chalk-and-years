@@ -89,27 +89,27 @@ export const QuickPlaybookModal: React.FC<QuickPlaybookModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#2B2620]/45 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#2B2620]/45 p-2.5 backdrop-blur-[2px] sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="一页上手图解手册"
       onClick={onClose}
     >
       <div
-        className="paper-surface animate-fade-in-up w-full max-w-[780px] overflow-hidden rounded-2xl border-2 border-[#C28A52] shadow-2xl"
+        className="paper-surface animate-fade-in-up flex max-h-[92dvh] w-full max-w-[780px] flex-col overflow-hidden rounded-2xl border-2 border-[#C28A52] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-[#DFD1B8] bg-[#FAF6EE] px-5 py-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#1E4D3B] text-[#FAF6EE] shadow-xs">
-              <BookOpen className="h-5 w-5" />
+        <div className="flex shrink-0 items-start justify-between gap-2.5 border-b border-[#DFD1B8] bg-[#FAF6EE] px-3.5 py-3 sm:gap-3 sm:px-5 sm:py-4">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#1E4D3B] text-[#FAF6EE] shadow-xs sm:h-10 sm:w-10">
+              <BookOpen className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
             </div>
-            <div>
-              <h2 className="font-serif-title text-lg font-bold text-[#1E4D3B]">
+            <div className="min-w-0">
+              <h2 className="font-serif-title text-base font-bold text-[#1E4D3B] sm:text-lg">
                 《三尺讲台》一页上手手册
               </h2>
-              <p className="mt-0.5 text-xs text-[#6E6254]">
+              <p className="mt-0.5 text-[11px] text-[#6E6254] sm:text-xs">
                 排班 → 课堂互动 → 微信与事件 → 晋升转岗与桃李，四步看懂完整师途节奏
               </p>
             </div>
@@ -117,7 +117,7 @@ export const QuickPlaybookModal: React.FC<QuickPlaybookModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="cursor-pointer rounded-lg p-1.5 text-[#7A6D5E] transition hover:bg-[#F1E8D8] hover:text-[#2B2620]"
+            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#7A6D5E] transition hover:bg-[#F1E8D8] hover:text-[#2B2620]"
             aria-label="关闭手册"
           >
             <X className="h-5 w-5" />
@@ -125,13 +125,13 @@ export const QuickPlaybookModal: React.FC<QuickPlaybookModalProps> = ({
         </div>
 
         {/* 4 Illustrated Cards */}
-        <div className="grid grid-cols-1 gap-3 p-5 sm:grid-cols-2">
+        <div className="grid min-h-0 flex-1 grid-cols-1 gap-2.5 overflow-y-auto p-3.5 sm:grid-cols-2 sm:gap-3 sm:p-5">
           {CARDS.map((card) => (
             <div
               key={card.num}
-              className={`flex flex-col rounded-xl border p-3.5 shadow-xs ${card.accent}`}
+              className={`flex flex-col rounded-xl border p-3 shadow-xs sm:p-3.5 ${card.accent}`}
             >
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
                 <div className="flex items-center gap-2">
                   <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#DFD1B8] bg-[#FFFDF8] shadow-xs">
                     {card.icon}
@@ -165,24 +165,24 @@ export const QuickPlaybookModal: React.FC<QuickPlaybookModalProps> = ({
         </div>
 
         {/* Footer CTA */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#DFD1B8] bg-[#FAF6EE] px-5 py-3.5">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[#DFD1B8] bg-[#FAF6EE] px-3.5 py-3 sm:px-5 sm:py-3.5">
           <div className="flex items-center gap-1.5 text-[11px] text-[#6E6254]">
-            <Award className="h-3.5 w-3.5 text-[#C28A52]" />
-            <span>小技巧：鼠标悬停教室家具可查看互动收益，右上角「托管」可半自动省心推进。</span>
+            <Award className="h-3.5 w-3.5 shrink-0 text-[#C28A52]" />
+            <span>小技巧：轻点教室家具可查看互动收益，右上角「托管」可半自动省心推进。</span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex w-full items-center gap-2 sm:w-auto">
             <button
               type="button"
               onClick={onRestartTour}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#1E4D3B] px-4 py-2 text-xs font-bold text-[#FAF6EE] shadow-xs transition hover:bg-[#2B674F]"
+              className="inline-flex min-h-[40px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#1E4D3B] px-3 py-2 text-xs font-bold text-[#FAF6EE] shadow-xs transition hover:bg-[#2B674F] sm:min-h-0 sm:flex-none sm:px-4"
             >
-              <Play className="h-3.5 w-3.5 fill-current" />
+              <Play className="h-3.5 w-3.5 shrink-0 fill-current" />
               重新启动手把手交互引导
             </button>
             <button
               type="button"
               onClick={onClose}
-              className="cursor-pointer rounded-xl border border-[#DFD1B8] bg-[#FFFDF8] px-3.5 py-2 text-xs font-bold text-[#5C4E3E] transition hover:bg-[#F1E8D8]"
+              className="min-h-[40px] shrink-0 cursor-pointer rounded-xl border border-[#DFD1B8] bg-[#FFFDF8] px-3.5 py-2 text-xs font-bold text-[#5C4E3E] transition hover:bg-[#F1E8D8] sm:min-h-0"
             >
               返回校园
             </button>

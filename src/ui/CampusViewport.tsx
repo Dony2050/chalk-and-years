@@ -23,6 +23,7 @@ import type {
   EngineCommand,
   SceneId,
   SmartObjectDef,
+  StudentLiveState,
   WorldState,
 } from '@/engine/types';
 import { CLASSROOM_SKILLS } from '@/data';
@@ -48,6 +49,7 @@ interface CampusViewportProps {
   onSelectStudent: (guid: string | null) => void;
   onOpenClassTab: () => void;
   onOpenPrincipalTab: () => void;
+  onOpenScheduleTab?: () => void;
   onDispatch: (cmd: EngineCommand) => void;
 }
 
@@ -74,6 +76,14 @@ const SKILL_SHORT_FALLBACK: Record<ClassroomSkillId, string> = {
   schedule_talk: '课后谈心 · 信任+12',
 };
 
+const URGENT_PRIORITY: Partial<Record<StudentLiveState, number>> = {
+  sleepy: 5,
+  phone: 4,
+  chatting: 3,
+  confused: 2,
+  anxious: 1,
+};
+
 export const CampusViewport: React.FC<CampusViewportProps> = ({
   world,
   buildModeDefId,
@@ -83,6 +93,7 @@ export const CampusViewport: React.FC<CampusViewportProps> = ({
   onSelectStudent,
   onOpenClassTab,
   onOpenPrincipalTab,
+  onOpenScheduleTab,
   onDispatch,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -90,6 +101,8 @@ export const CampusViewport: React.FC<CampusViewportProps> = ({
   const [hoverInfo, setHoverInfo] = useState<HoverInfo | null>(null);
   const [zoomLevel, setZoomLevel] = useState(1);
   const [buildTrayOpen, setBuildTrayOpen] = useState(false);
+  const [quickHandledNote, setQuickHandledNote] = useState<string | null>(null);
+  const noteTimerRef = useRef<number | null>(null);
 
   // Sync latest callbacks via ref so renderer doesn't need to be recreated
   const cbRef = useRef({ onSelectStudent, onDispatch, onSetBuildMode });
@@ -119,6 +132,9 @@ export const CampusViewport: React.FC<CampusViewportProps> = ({
         onHoverChange: (info) => {
           setHoverInfo(info);
         },
+        onZoomChange: (z) => {
+          setZoomLevel(z);
+        },
       },
     );
     rendererRef.current = renderer;
@@ -134,6 +150,10 @@ export const CampusViewport: React.FC<CampusViewportProps> = ({
 
     return () => {
       unsub();
+      if (noteTimerRef.current !== null) {
+        window.clearTimeout(noteTimerRef.current);
+        noteTimerRef.current = null;
+      }
       renderer.destroy();
       rendererRef.current = null;
     };
@@ -154,13 +174,12 @@ export const CampusViewport: React.FC<CampusViewportProps> = ({
     : null;
 
   const handleZoom = (delta: number) => {
-    const next = Math.max(0.7, Math.min(1.8, Number((zoomLevel + delta).toFixed(2))));
+    const next = Math.max(0.45, Math.min(1.9, Number((zoomLevel + delta).toFixed(2))));
     setZoomLevel(next);
     rendererRef.current?.setCameraZoom(next);
   };
 
   const handleResetCam = () => {
-    setZoomLevel(1);
     rendererRef.current?.resetCamera();
   };
 
@@ -213,6 +232,25 @@ export const CampusViewport: React.FC<CampusViewportProps> = ({
     hoverInfo.kind !== 'tile' &&
     !(hoverInfo.kind === 'object' && hoverInfo.hintText);
 
+  const urgentStudents = cohort.students
+    .filter((s) => (URGENT_PRIORITY[s.liveState] ?? 0) > 0)
+    .sort(
+      (a, b) =>
+        (URGENT_PRIORITY[b.liveState] ?? 0) - (URGENT_PRIORITY[a.liveState] ?? 0) ||
+        a.focus - b.focus,
+    );
+  const topUrgent = urgentStudents[0] ?? null;
+
+  const handleQuickIntervene = () => {
+    if (!topUrgent) return;
+    onSelectStudent(topUrgent.guid);
+    onDispatch({ type: 'CLICK_STUDENT', studentGuid: topUrgent.guid });
+    const stLabel = STUDENT_STATE_LABELS[topUrgent.liveState].label;
+    setQuickHandledNote(`已处理 ${topUrgent.name}（${stLabel}）`);
+    if (noteTimerRef.current !== null) window.clearTimeout(noteTimerRef.current);
+    noteTimerRef.current = window.setTimeout(() => setQuickHandledNote(null), 1800);
+  };
+
   return (
     <section className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border-2 border-[#C28A52]/70 bg-[#EDE3D0] shadow-[inset_0_2px_10px_rgba(72,54,34,0.08)]">
       {/* Full-bleed Canvas2D Viewport */}
@@ -222,102 +260,125 @@ export const CampusViewport: React.FC<CampusViewportProps> = ({
         aria-label="2.5D 校园实景"
       />
 
-      {/* Top-Left Scene Switch Tabs */}
-      <div className="pointer-events-none absolute left-3 top-3 flex flex-wrap items-center gap-1.5">
-        <div className="pointer-events-auto flex items-center gap-1 rounded-xl border border-[#DFD1B8] bg-[#FFFDF8]/92 p-1 shadow-sm backdrop-blur-xs">
-          {SCENE_TABS.map((tab) => {
-            const active = world.activeScene === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => {
-                  onDispatch({ type: 'SET_SCENE', scene: tab.id });
-                  if (buildTrayOpen) {
-                    setBuildTrayOpen(false);
-                    onSetBuildMode(null);
-                  }
-                }}
-                className={`inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold transition whitespace-nowrap ${
-                  active
-                    ? 'bg-[#1E4D3B] text-[#FAF6EE] shadow-xs'
-                    : 'text-[#5C4E3E] hover:bg-[#F1E8D8]'
-                }`}
-              >
-                {tab.icon}
-                {tab.label}
-              </button>
-            );
-          })}
+      {/* Top Overlay: compact 2-row anti-overlap on mobile, corner clusters on sm+ */}
+      <div className="pointer-events-none absolute inset-x-2 top-2 flex flex-col gap-1.5 sm:inset-x-3 sm:top-3 sm:flex-row sm:items-start sm:justify-between">
+        {/* Top-Left Scene Switch Tabs (+ mobile compact build toggle inline) */}
+        <div className="flex min-w-0 items-center justify-between gap-1.5">
+          <div className="pointer-events-auto flex min-w-0 items-center gap-0.5 overflow-x-auto no-scrollbar rounded-xl border border-[#DFD1B8] bg-[#FFFDF8]/92 p-0.5 sm:gap-1 sm:p-1 shadow-sm backdrop-blur-xs">
+            {SCENE_TABS.map((tab) => {
+              const active = world.activeScene === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    onDispatch({ type: 'SET_SCENE', scene: tab.id });
+                    if (buildTrayOpen) {
+                      setBuildTrayOpen(false);
+                      onSetBuildMode(null);
+                    }
+                  }}
+                  className={`inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg px-1.5 py-1 text-[11px] font-bold transition whitespace-nowrap sm:px-2.5 sm:text-xs ${
+                    active
+                      ? 'bg-[#1E4D3B] text-[#FAF6EE] shadow-xs'
+                      : 'text-[#5C4E3E] hover:bg-[#F1E8D8]'
+                  }`}
+                >
+                  {tab.icon}
+                  {tab.label}
+                </button>
+              );
+            })}
 
-          {world.principal && (
+            {world.principal && (
+              <button
+                type="button"
+                onClick={onOpenPrincipalTab}
+                className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-[#C28A52]/50 bg-[#FDF0C7]/85 px-1.5 py-1 text-[11px] font-bold text-[#7A5000] transition hover:bg-[#F5C451]/70 whitespace-nowrap sm:px-2.5 sm:text-xs"
+              >
+                <Building2 className="h-3.5 w-3.5" />
+                治校
+              </button>
+            )}
+          </div>
+
+          {/* Mobile Row-1 Right: Build Mode toggle */}
+          <button
+            type="button"
+            onClick={toggleBuildTray}
+            className={`pointer-events-auto inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl border px-2 py-1 text-[11px] font-bold shadow-sm transition backdrop-blur-xs sm:hidden ${
+              inBuildMode
+                ? 'border-[#1E4D3B] bg-[#1E4D3B] text-[#FAF6EE]'
+                : 'border-[#C28A52] bg-[#FFFDF8]/92 text-[#7A5000] hover:bg-[#FDF0C7]'
+            }`}
+          >
+            <Paintbrush className="h-3.5 w-3.5" />
+            布置
+            <span
+              className="rounded px-1 py-0.2 text-[9.5px] font-black text-white"
+              style={{ backgroundColor: roomGrade.color }}
+            >
+              {roomGrade.grade}
+            </span>
+          </button>
+        </div>
+
+        {/* Top-Right Zoom & Desktop Build Mode */}
+        <div className="flex shrink-0 items-center justify-end gap-1.5">
+          <div className="pointer-events-auto flex items-center gap-0.5 rounded-xl border border-[#DFD1B8] bg-[#FFFDF8]/92 p-0.5 sm:gap-1 sm:p-1 shadow-sm backdrop-blur-xs">
             <button
               type="button"
-              onClick={onOpenPrincipalTab}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#C28A52]/50 bg-[#FDF0C7]/85 px-2.5 py-1 text-xs font-bold text-[#7A5000] transition hover:bg-[#F5C451]/70 whitespace-nowrap"
+              onClick={() => handleZoom(0.15)}
+              className="cursor-pointer rounded-lg p-1 text-[#5C4E3E] transition hover:bg-[#F1E8D8] hover:text-[#1E4D3B] sm:p-1.5"
+              title="放大"
+              aria-label="放大视角"
             >
-              <Building2 className="h-3.5 w-3.5" />
-              治校
+              <ZoomIn className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             </button>
-          )}
-        </div>
-      </div>
+            <button
+              type="button"
+              onClick={() => handleZoom(-0.15)}
+              className="cursor-pointer rounded-lg p-1 text-[#5C4E3E] transition hover:bg-[#F1E8D8] hover:text-[#1E4D3B] sm:p-1.5"
+              title="缩小"
+              aria-label="缩小视角"
+            >
+              <ZoomOut className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={handleResetCam}
+              className="cursor-pointer rounded-lg p-1 text-[#5C4E3E] transition hover:bg-[#F1E8D8] hover:text-[#1E4D3B] sm:p-1.5"
+              title="复位视角"
+              aria-label="复位视角"
+            >
+              <RotateCcw className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+            </button>
+          </div>
 
-      {/* Top-Right Zoom & Build Mode */}
-      <div className="pointer-events-none absolute right-3 top-3 flex items-center gap-1.5">
-        <div className="pointer-events-auto flex items-center gap-1 rounded-xl border border-[#DFD1B8] bg-[#FFFDF8]/92 p-1 shadow-sm backdrop-blur-xs">
           <button
             type="button"
-            onClick={() => handleZoom(0.15)}
-            className="cursor-pointer rounded-lg p-1.5 text-[#5C4E3E] transition hover:bg-[#F1E8D8] hover:text-[#1E4D3B]"
-            title="放大"
-            aria-label="放大视角"
+            onClick={toggleBuildTray}
+            className={`pointer-events-auto hidden cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold shadow-sm transition backdrop-blur-xs sm:inline-flex ${
+              inBuildMode
+                ? 'border-[#1E4D3B] bg-[#1E4D3B] text-[#FAF6EE]'
+                : 'border-[#C28A52] bg-[#FFFDF8]/92 text-[#7A5000] hover:bg-[#FDF0C7]'
+            }`}
           >
-            <ZoomIn className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => handleZoom(-0.15)}
-            className="cursor-pointer rounded-lg p-1.5 text-[#5C4E3E] transition hover:bg-[#F1E8D8] hover:text-[#1E4D3B]"
-            title="缩小"
-            aria-label="缩小视角"
-          >
-            <ZoomOut className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={handleResetCam}
-            className="cursor-pointer rounded-lg p-1.5 text-[#5C4E3E] transition hover:bg-[#F1E8D8] hover:text-[#1E4D3B]"
-            title="复位视角"
-            aria-label="复位视角"
-          >
-            <RotateCcw className="h-4 w-4" />
+            <Paintbrush className="h-3.5 w-3.5" />
+            布置模式
+            <span
+              className="rounded px-1.5 py-0.2 text-[10px] font-black text-white"
+              style={{ backgroundColor: roomGrade.color }}
+            >
+              {roomGrade.grade}
+            </span>
           </button>
         </div>
-
-        <button
-          type="button"
-          onClick={toggleBuildTray}
-          className={`pointer-events-auto inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold shadow-sm transition backdrop-blur-xs ${
-            inBuildMode
-              ? 'border-[#1E4D3B] bg-[#1E4D3B] text-[#FAF6EE]'
-              : 'border-[#C28A52] bg-[#FFFDF8]/92 text-[#7A5000] hover:bg-[#FDF0C7]'
-          }`}
-        >
-          <Paintbrush className="h-3.5 w-3.5" />
-          布置模式
-          <span
-            className="rounded px-1.5 py-0.2 text-[10px] font-black text-white"
-            style={{ backgroundColor: roomGrade.color }}
-          >
-            {roomGrade.grade}
-          </span>
-        </button>
       </div>
 
       {/* Compact Top-Left Hover Info Chip (students, or objects lacking hintText) */}
       {showTopLeftHover && hoverInfo && (
-        <div className="pointer-events-none absolute left-3 top-14 max-w-[250px] rounded-xl border border-[#DFD1B8] bg-[#FFFDF8]/95 px-3 py-1.5 text-xs shadow-md backdrop-blur-xs">
+        <div className="pointer-events-none absolute left-2 top-[76px] max-w-[230px] rounded-xl border border-[#DFD1B8] bg-[#FFFDF8]/95 px-3 py-1.5 text-xs shadow-md backdrop-blur-xs sm:left-3 sm:top-14 sm:max-w-[250px]">
           <div className="flex items-center justify-between gap-2">
             <span className="font-bold text-[#1E4D3B]">{hoverInfo.title}</span>
             {hoverInfo.condition !== undefined && (
@@ -344,33 +405,9 @@ export const CampusViewport: React.FC<CampusViewportProps> = ({
         </div>
       )}
 
-      {/* Bottom-Left Sleek Interactive Hover Hint Capsule */}
-      {!inBuildMode && hoverInfo?.hintText && (
-        <div
-          className={`pointer-events-none absolute left-3 z-10 max-w-[calc(100%-24px)] sm:max-w-[440px] ${
-            clock.phase === 'live_campus'
-              ? 'bottom-[132px]'
-              : clock.phase === 'planning'
-                ? 'bottom-[62px]'
-                : 'bottom-4'
-          }`}
-        >
-          <div
-            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-bold shadow-md backdrop-blur-xs ${
-              hoverInfo.actionable === false
-                ? 'border-[#DFD1B8] bg-[#FFFDF8]/95 text-[#5C4E3E]'
-                : 'border-[#1E4D3B]/45 bg-[#1E4D3B]/92 text-[#FAF6EE]'
-            }`}
-          >
-            <Sparkles className="h-3 w-3 shrink-0 text-[#F5C451]" />
-            <span className="truncate">{hoverInfo.hintText}</span>
-          </div>
-        </div>
-      )}
-
       {/* Selected Student Mini-Card Popover */}
       {selectedStudent && !inBuildMode && (
-        <div className="paper-surface animate-fade-in-up absolute right-3 top-16 w-[216px] rounded-xl border border-[#C28A52] p-3 shadow-lg">
+        <div className="paper-surface animate-fade-in-up absolute right-2 top-[72px] z-20 w-[198px] max-w-[calc(100%-16px)] rounded-xl border border-[#C28A52] p-2.5 shadow-lg sm:right-3 sm:top-16 sm:w-[216px] sm:p-3">
           <div className="flex items-start justify-between gap-1">
             <div>
               <div className="text-sm font-bold text-[#1E4D3B]">{selectedStudent.name}</div>
@@ -466,39 +503,94 @@ export const CampusViewport: React.FC<CampusViewportProps> = ({
         </div>
       )}
 
-      {/* Bottom Contextual Toolbar */}
-      <div className="pointer-events-none absolute inset-x-3 bottom-3">
+      {/* Bottom Contextual Stack (auto-avoids overlap on mobile & desktop) */}
+      <div className="pointer-events-none absolute inset-x-2 bottom-2 z-10 flex flex-col gap-1.5 sm:inset-x-3 sm:bottom-3">
+        {/* Hover/Touch Hint Capsule */}
+        {!inBuildMode && hoverInfo?.hintText && (
+          <div className="flex max-w-full justify-start sm:max-w-[440px]">
+            <div
+              className={`inline-flex max-w-full items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-bold shadow-md backdrop-blur-xs ${
+                hoverInfo.actionable === false
+                  ? 'border-[#DFD1B8] bg-[#FFFDF8]/95 text-[#5C4E3E]'
+                  : 'border-[#1E4D3B]/45 bg-[#1E4D3B]/92 text-[#FAF6EE]'
+              }`}
+            >
+              <Sparkles className="h-3 w-3 shrink-0 text-[#F5C451]" />
+              <span className="truncate">{hoverInfo.hintText}</span>
+            </div>
+          </div>
+        )}
+
+        {/* Mobile One-Tap Urgent Student Intervention Pill */}
+        {!inBuildMode && clock.phase === 'live_campus' && (topUrgent || quickHandledNote) && (
+          <div className="flex items-center justify-between gap-2 lg:hidden">
+            {quickHandledNote ? (
+              <div className="inline-flex min-w-0 items-center gap-1 rounded-full border border-[#1E4D3B]/40 bg-[#1E4D3B]/92 px-2.5 py-1 text-[10.5px] font-bold text-[#FAF6EE] shadow-md">
+                <Sparkles className="h-3 w-3 shrink-0 text-[#F5C451]" />
+                <span className="truncate">{quickHandledNote}</span>
+              </div>
+            ) : (
+              <span />
+            )}
+            {topUrgent && (
+              <button
+                type="button"
+                onClick={handleQuickIntervene}
+                className="pointer-events-auto inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-[#C99415] bg-[#FFF8E2]/96 px-3 py-1.5 text-[11px] font-bold text-[#7A5000] shadow-lg backdrop-blur-xs transition active:scale-[0.97]"
+              >
+                <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[#D64545]" />
+                <span>
+                  一键处理 {urgentStudents.length} 名异常学生
+                </span>
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Mobile Summary CTA to Jump Back to Schedule Summary */}
+        {!inBuildMode && clock.phase === 'summary' && onOpenScheduleTab && (
+          <div className="flex justify-center pb-1 lg:hidden">
+            <button
+              type="button"
+              onClick={onOpenScheduleTab}
+              className="pointer-events-auto inline-flex cursor-pointer items-center gap-1.5 rounded-full border-2 border-[#C28A52] bg-[#1E4D3B] px-5 py-2.5 text-sm font-bold text-[#FAF6EE] shadow-xl transition hover:bg-[#2B674F] active:scale-[0.98]"
+            >
+              查看本期结算 →
+            </button>
+          </div>
+        )}
+
         {inBuildMode ? (
           /* Build & Decorate Catalog Bar */
-          <div className="pointer-events-auto paper-surface animate-fade-in-up rounded-2xl border-2 border-[#C28A52] p-2.5 shadow-xl">
-            <div className="mb-2 flex items-center justify-between gap-2 px-1">
-              <div className="flex flex-wrap items-center gap-2 text-xs">
+          <div className="pointer-events-auto paper-surface animate-fade-in-up rounded-2xl border-2 border-[#C28A52] p-2 sm:p-2.5 shadow-xl">
+            <div className="mb-2 flex items-start justify-between gap-2 px-1 sm:items-center">
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px] sm:gap-2 sm:text-xs">
                 <span className="font-serif-title font-bold text-[#1E4D3B]">
                   {SCENE_LABELS[world.activeScene]}布置图鉴
                 </span>
                 <span className="rounded bg-[#E3F0E9] px-1.5 py-0.5 text-[10px] font-bold text-[#1E4D3B]">
                   当前评分 {activeSceneScore} ({roomGrade.grade})
                 </span>
-                <span className="text-[11px] text-[#6E6254] tabular-nums">
+                <span className="text-[10.5px] text-[#6E6254] tabular-nums sm:text-[11px]">
                   班费 {formatMoney(world.career.classFund)} · 个人 {formatMoney(world.player.money)}
                 </span>
                 {buildModeDefId && (
                   <span className="rounded bg-[#FDF0C7] px-1.5 py-0.5 text-[10px] font-bold text-[#8A5A00]">
-                    点击画布绿框空地摆放
+                    轻点绿框空地直接放置
                   </span>
                 )}
               </div>
               <button
                 type="button"
                 onClick={exitBuildMode}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-[#1E4D3B] px-3 py-1 text-[11px] font-bold text-[#FAF6EE] hover:bg-[#2B674F]"
+                className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg bg-[#1E4D3B] px-2.5 py-1 text-[11px] font-bold text-[#FAF6EE] hover:bg-[#2B674F] sm:px-3"
               >
                 <X className="h-3.5 w-3.5" />
                 退出布置
               </button>
             </div>
 
-            <div className="flex gap-2 overflow-x-auto pb-1">
+            <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
               {placeableObjects.length === 0 ? (
                 <div className="px-3 py-3 text-xs text-[#6E6254]">当前场景暂无可添置物品。</div>
               ) : (
@@ -514,7 +606,7 @@ export const CampusViewport: React.FC<CampusViewportProps> = ({
                       key={obj.id}
                       type="button"
                       onClick={() => onSetBuildMode(selected ? null : obj.id)}
-                      className={`flex w-[152px] shrink-0 cursor-pointer flex-col rounded-xl border p-2 text-left transition ${
+                      className={`flex w-[132px] shrink-0 cursor-pointer flex-col rounded-xl border p-2 text-left transition sm:w-[152px] ${
                         selected
                           ? 'border-[#1E4D3B] bg-[#E3F0E9] ring-2 ring-[#1E4D3B]/25'
                           : lockedByRep
@@ -551,13 +643,13 @@ export const CampusViewport: React.FC<CampusViewportProps> = ({
           </div>
         ) : clock.phase === 'live_campus' ? (
           /* Live Classroom Action Bar */
-          <div className="pointer-events-auto paper-surface animate-fade-in-up rounded-2xl border border-[#C28A52] px-3.5 py-2.5 shadow-xl">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#E8DDCB]">
-              <div className="flex items-center gap-2.5 min-w-[200px] flex-1">
-                <span className="shrink-0 rounded-md bg-[#1E4D3B] px-2 py-0.5 text-[10px] font-bold text-[#FAF6EE]">
+          <div className="pointer-events-auto paper-surface animate-fade-in-up rounded-2xl border border-[#C28A52] px-2.5 py-2 sm:px-3.5 sm:py-2.5 shadow-xl [@media(max-height:500px)]:px-2 [@media(max-height:500px)]:py-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 border-b border-[#E8DDCB] pb-1.5 sm:pb-2 [@media(max-height:500px)]:pb-1">
+              <div className="flex min-w-[150px] flex-1 items-center gap-2 sm:min-w-[200px] sm:gap-2.5">
+                <span className="shrink-0 rounded-md bg-[#1E4D3B] px-1.5 py-0.5 text-[10px] font-bold text-[#FAF6EE] sm:px-2">
                   {PHASE_SUB_LABELS[liveClass.phaseLabel]}
                 </span>
-                <div className="h-2 flex-1 max-w-[220px] overflow-hidden rounded-full bg-[#E8DDCB]">
+                <div className="h-2 max-w-[220px] flex-1 overflow-hidden rounded-full bg-[#E8DDCB]">
                   <div
                     className="h-full rounded-full bg-[#1E4D3B] transition-all duration-150"
                     style={{ width: `${clampPct(liveClass.progressPct)}%` }}
@@ -568,7 +660,7 @@ export const CampusViewport: React.FC<CampusViewportProps> = ({
                 </span>
               </div>
 
-              <div className="flex items-center gap-3 text-[11px] tabular-nums">
+              <div className="flex items-center gap-2 text-[10.5px] tabular-nums sm:gap-3 sm:text-[11px]">
                 <span className="text-[#355070]">
                   专注 <strong>{Math.round(liveClass.avgFocus)}</strong>
                 </span>
@@ -581,17 +673,17 @@ export const CampusViewport: React.FC<CampusViewportProps> = ({
                 <button
                   type="button"
                   onClick={() => onDispatch({ type: 'SKIP_LIVE_CYCLE' })}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#C28A52] bg-[#FDF0C7] px-2.5 py-1 text-[11px] font-bold text-[#7A5000] hover:bg-[#F5C451]/70"
+                  className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-[#C28A52] bg-[#FDF0C7] px-2 py-0.5 text-[10.5px] font-bold text-[#7A5000] hover:bg-[#F5C451]/70 whitespace-nowrap sm:px-2.5 sm:py-1 sm:text-[11px]"
                 >
-                  <FastForward className="h-3.5 w-3.5" />
+                  <FastForward className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                   跳过演绎
                 </button>
               </div>
             </div>
 
-            {/* 5 Classroom Tactical Skill Cards (2-line with smart recommendation) */}
-            <div className="mt-3.5 grid grid-cols-5 gap-1.5">
-              {CLASSROOM_SKILLS.map((skill) => {
+            {/* 5 Classroom Tactical Skill Cards: 3+2 full-visibility grid on mobile, 5-in-a-row on md+ */}
+            <div className="mt-3.5 grid grid-cols-6 gap-x-1.5 gap-y-3.5 md:mt-3.5 md:grid-cols-5 md:gap-1.5 [@media(max-height:500px)]:mt-2">
+              {CLASSROOM_SKILLS.map((skill, idx) => {
                 const cd = Math.max(0, liveClass.activeSkillCooldowns[skill.id] ?? 0);
                 const onCd = cd > 0.05;
                 const lowEnergy = world.player.motives.energy < skill.energyCost;
@@ -611,7 +703,9 @@ export const CampusViewport: React.FC<CampusViewportProps> = ({
                       })
                     }
                     title={skill.desc}
-                    className={`relative flex cursor-pointer flex-col items-start rounded-xl border px-2 py-1.5 text-left transition ${
+                    className={`relative flex cursor-pointer flex-col items-start rounded-xl border px-1.5 pt-2.5 pb-1.5 text-left transition sm:px-2 md:py-1.5 ${
+                      idx < 3 ? 'col-span-2 md:col-span-1' : 'col-span-3 md:col-span-1'
+                    } ${
                       disabled
                         ? 'cursor-not-allowed border-[#DFD1B8] bg-[#F1E8D8]/80 text-[#9B8E7C]'
                         : recBadge
@@ -620,14 +714,14 @@ export const CampusViewport: React.FC<CampusViewportProps> = ({
                     }`}
                   >
                     {recBadge && (
-                      <span className="animate-pulse absolute -top-2 right-1.5 rounded-full bg-[#C99415] px-1.5 py-0.2 text-[8.5px] font-black text-white shadow-xs whitespace-nowrap">
+                      <span className="animate-pulse absolute -top-2.5 right-1 rounded-full bg-[#C99415] px-1.5 py-0.2 text-[8px] font-black text-white shadow-xs whitespace-nowrap sm:right-1.5 md:-top-2 md:text-[8.5px]">
                         {recBadge}
                       </span>
                     )}
-                    <div className="flex w-full items-center justify-between gap-1">
-                      <span className="flex min-w-0 items-center gap-1 text-[11px] font-bold">
+                    <div className="flex w-full items-center justify-between gap-0.5 sm:gap-1">
+                      <span className="flex min-w-0 items-center gap-0.5 text-[10.5px] font-bold sm:gap-1 sm:text-[11px]">
                         {SKILL_ICONS[skill.id]}
-                        <span className="truncate">{skill.label}</span>
+                        <span className="whitespace-nowrap">{skill.label}</span>
                       </span>
                       {onCd ? (
                         <span className="shrink-0 rounded bg-[#2B2620]/80 px-1 text-[9px] font-bold text-white tabular-nums">
@@ -635,7 +729,7 @@ export const CampusViewport: React.FC<CampusViewportProps> = ({
                         </span>
                       ) : (
                         <span
-                          className={`shrink-0 rounded px-1 text-[9px] font-bold tabular-nums ${
+                          className={`shrink-0 rounded px-1 text-[8.5px] font-bold tabular-nums sm:text-[9px] ${
                             lowEnergy
                               ? 'bg-[#FCE8E6] text-[#B52B2B]'
                               : 'bg-[#F1E8D8] text-[#7A5000]'
@@ -646,7 +740,7 @@ export const CampusViewport: React.FC<CampusViewportProps> = ({
                       )}
                     </div>
                     <div
-                      className={`mt-0.5 w-full truncate text-[9.5px] leading-tight ${
+                      className={`mt-0.5 w-full whitespace-nowrap text-[9px] leading-tight sm:text-[9.5px] [@media(max-height:500px)]:hidden ${
                         disabled ? 'text-[#A09483]' : 'text-[#5C4E3E]'
                       }`}
                     >
@@ -659,8 +753,8 @@ export const CampusViewport: React.FC<CampusViewportProps> = ({
           </div>
         ) : clock.phase === 'planning' ? (
           /* Crisp Planning Status Bar */
-          <div className="pointer-events-auto flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#DFD1B8] bg-[#FFFDF8]/92 px-4 py-2 shadow-md backdrop-blur-xs">
-            <div className="flex items-center gap-2 text-xs text-[#5C4E3E]">
+          <div className="pointer-events-auto flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#DFD1B8] bg-[#FFFDF8]/92 px-3 py-2 shadow-md backdrop-blur-xs sm:px-4">
+            <div className="flex items-center gap-1.5 text-[11.5px] text-[#5C4E3E] sm:gap-2 sm:text-xs">
               <span className="font-bold text-[#1E4D3B]">{world.career.schoolName}</span>
               <span className="text-[#C28A52]">·</span>
               <span>{getCycleShortLabel(clock.termIndex)}</span>
@@ -671,7 +765,7 @@ export const CampusViewport: React.FC<CampusViewportProps> = ({
             <button
               type="button"
               onClick={() => onDispatch({ type: 'START_LIVE_CYCLE' })}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#1E4D3B] px-4 py-1.5 text-xs font-bold text-[#FAF6EE] shadow-xs transition hover:bg-[#2B674F] active:scale-[0.98]"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#1E4D3B] px-3.5 py-1.5 text-xs font-bold text-[#FAF6EE] shadow-xs transition hover:bg-[#2B674F] active:scale-[0.98] sm:px-4"
             >
               {world.schedule.apUsed === 0 ? (
                 <>

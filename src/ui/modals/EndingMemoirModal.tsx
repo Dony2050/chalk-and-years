@@ -168,26 +168,26 @@ export const EndingMemoirModal: React.FC<EndingMemoirModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#2B2620]/60 p-4 backdrop-blur-[3px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#2B2620]/60 p-2.5 backdrop-blur-[3px] sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="师途回忆录"
     >
-      <div className="paper-surface animate-fade-in-up flex max-h-[92vh] w-full max-w-4xl flex-col rounded-2xl border-[3px] border-[#1E4D3B] shadow-2xl">
+      <div className="paper-surface animate-fade-in-up flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border-[3px] border-[#1E4D3B] shadow-2xl">
         {/* Certificate header */}
-        <div className="relative flex flex-wrap items-center justify-between gap-4 rounded-t-[13px] border-b-2 border-[#C28A52] bg-gradient-to-r from-[#FAF6EE] via-[#FFFDF8] to-[#F5ECDA] px-7 py-5">
+        <div className="relative flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-t-[13px] border-b-2 border-[#C28A52] bg-gradient-to-r from-[#FAF6EE] via-[#FFFDF8] to-[#F5ECDA] px-4 py-3.5 sm:gap-4 sm:px-7 sm:py-5">
           <div className="min-w-0 flex-1">
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-[#1E4D3B] px-3 py-0.5 text-xs font-semibold text-[#FAF6EE]">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-[#1E4D3B] px-3 py-0.5 text-[11px] font-semibold text-[#FAF6EE] sm:text-xs">
               <Award className="h-3.5 w-3.5 text-[#F5C451]" />
               师途回忆录 · 荣休纪念册
             </div>
-            <h1 className="font-serif-title mt-2 text-3xl font-bold text-[#1E4D3B]">
+            <h1 className="font-serif-title mt-2 text-2xl font-bold text-[#1E4D3B] sm:text-3xl">
               {summary.ending.title}
             </h1>
-            <p className="mt-1 text-sm text-[#6E6254]">
+            <p className="mt-1 text-xs text-[#6E6254] sm:text-sm">
               {summary.ending.subtitle} · {playerName}（{summary.finalYear}年，{summary.finalAge}岁）
             </p>
-            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs font-medium text-[#5C4E3E]">
+            <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-[#5C4E3E] sm:gap-2 sm:text-xs">
               <span className="rounded border border-[#DFD1B8] bg-[#FFFDF8] px-2 py-0.5">
                 {schoolName}
               </span>
@@ -201,27 +201,27 @@ export const EndingMemoirModal: React.FC<EndingMemoirModalProps> = ({
           </div>
 
           <div
-            className="flex h-24 w-24 shrink-0 rotate-[-8deg] flex-col items-center justify-center rounded-full border-[3px] shadow-sm"
+            className="flex h-20 w-20 shrink-0 rotate-[-8deg] flex-col items-center justify-center rounded-full border-[3px] shadow-sm sm:h-24 sm:w-24"
             style={{
               backgroundColor: gradeStyle.bg,
               color: gradeStyle.color,
               borderColor: gradeStyle.border,
             }}
           >
-            <span className="text-[11px] font-bold">生涯评级</span>
-            <span className="font-serif-title text-3xl font-black leading-none">{summary.grade}</span>
-            <span className="mt-0.5 text-[11px] font-bold tabular-nums">{summary.finalScore}分</span>
+            <span className="text-[10px] font-bold sm:text-[11px]">生涯评级</span>
+            <span className="font-serif-title text-2xl font-black leading-none sm:text-3xl">{summary.grade}</span>
+            <span className="mt-0.5 text-[10px] font-bold tabular-nums sm:text-[11px]">{summary.finalScore}分</span>
           </div>
         </div>
 
         {/* Scrollable memoir body */}
-        <div className="overflow-y-auto px-7 py-5 space-y-5">
-          <blockquote className="rounded-xl border border-[#DFD1B8] bg-[#FFFDF8] px-5 py-3.5 text-center font-chalk text-[16px] leading-relaxed text-[#2B2620]">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overflow-x-hidden px-4 py-3.5 sm:space-y-5 sm:px-7 sm:py-5">
+          <blockquote className="rounded-xl border border-[#DFD1B8] bg-[#FFFDF8] px-4 py-3 text-center font-chalk text-[14px] leading-relaxed text-[#2B2620] sm:px-5 sm:py-3.5 sm:text-[16px]">
             “{summary.ending.epitaph}”
           </blockquote>
 
           {/* Career stats grid */}
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-2.5">
             {[
               { label: '执教年限', val: `${summary.teachingYears} 年` },
               { label: '累计授课', val: `${summary.totalLessons} 节` },
@@ -234,23 +234,23 @@ export const EndingMemoirModal: React.FC<EndingMemoirModalProps> = ({
               { label: '师德口碑', val: `${Math.round(summary.ethics)}` },
               { label: '家庭积蓄', val: formatMoney(summary.money) },
             ].map((item) => (
-              <div key={item.label} className="soft-card rounded-xl px-3.5 py-2.5">
-                <div className="text-[11px] text-[#6E6254]">{item.label}</div>
-                <div className="mt-0.5 text-base font-bold text-[#1E4D3B] tabular-nums">
+              <div key={item.label} className="soft-card min-w-0 rounded-xl px-3 py-2 sm:px-3.5 sm:py-2.5">
+                <div className="text-[10.5px] text-[#6E6254] sm:text-[11px]">{item.label}</div>
+                <div className="mt-0.5 truncate text-sm font-bold text-[#1E4D3B] tabular-nums sm:text-base">
                   {item.val}
                 </div>
               </div>
             ))}
 
-            <div className="col-span-2 flex items-center justify-between rounded-xl border border-[#E8CE82] bg-[#FDF0C7]/70 px-4 py-2.5">
-              <div>
+            <div className="col-span-2 flex items-center justify-between gap-2 rounded-xl border border-[#E8CE82] bg-[#FDF0C7]/70 px-3.5 py-2.5 sm:px-4">
+              <div className="min-w-0">
                 <div className="flex items-center gap-1 text-xs font-bold text-[#8A5A00]">
-                  <Sparkles className="h-3.5 w-3.5" />
+                  <Sparkles className="h-3.5 w-3.5 shrink-0" />
                   本局获得传承点
                 </div>
-                <div className="text-[11px] text-[#6E6254]">可用于解锁教育世家、海归硕士与教坛信物</div>
+                <div className="text-[10.5px] text-[#6E6254] sm:text-[11px]">可用于解锁教育世家、海归硕士与教坛信物</div>
               </div>
-              <span className="font-serif-title text-2xl font-black text-[#B4690E] tabular-nums">
+              <span className="shrink-0 font-serif-title text-2xl font-black text-[#B4690E] tabular-nums">
                 +{summary.legacyPointsEarned}
               </span>
             </div>
@@ -315,22 +315,22 @@ export const EndingMemoirModal: React.FC<EndingMemoirModalProps> = ({
         </div>
 
         {/* Actions */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-b-[13px] border-t border-[#DFD1B8] bg-[#F1E8D8]/75 px-7 py-4">
+        <div className="flex shrink-0 flex-col items-stretch justify-between gap-2 rounded-b-[13px] border-t border-[#DFD1B8] bg-[#F1E8D8]/75 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3 sm:px-7 sm:py-4">
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => downloadShareCardPng(summary, playerName, schoolName)}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#C28A52] bg-[#FFFDF8] px-4 py-2 text-xs font-semibold text-[#8C5E32] transition hover:bg-[#FDF0C7]/70"
+              className="inline-flex min-h-[40px] flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[#C28A52] bg-[#FFFDF8] px-3 py-2 text-xs font-semibold text-[#8C5E32] transition hover:bg-[#FDF0C7]/70 sm:min-h-0 sm:flex-none sm:px-4"
             >
-              <ImageDown className="h-4 w-4" />
+              <ImageDown className="h-4 w-4 shrink-0" />
               下载纪念卡片 (PNG)
             </button>
             <button
               type="button"
               onClick={handleExportJson}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#DFD1B8] bg-[#FFFDF8] px-4 py-2 text-xs font-semibold text-[#5C4E3E] transition hover:bg-[#FAF6EE]"
+              className="inline-flex min-h-[40px] flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[#DFD1B8] bg-[#FFFDF8] px-3 py-2 text-xs font-semibold text-[#5C4E3E] transition hover:bg-[#FAF6EE] sm:min-h-0 sm:flex-none sm:px-4"
             >
-              <Download className="h-4 w-4" />
+              <Download className="h-4 w-4 shrink-0" />
               导出存档 JSON
             </button>
           </div>
@@ -340,7 +340,7 @@ export const EndingMemoirModal: React.FC<EndingMemoirModalProps> = ({
               <button
                 type="button"
                 onClick={onContinueSandbox}
-                className="cursor-pointer rounded-xl border border-[#1E4D3B]/40 bg-[#E3F0E9] px-4 py-2 text-xs font-semibold text-[#1E4D3B] transition hover:bg-[#D2E7DC]"
+                className="min-h-[42px] flex-1 cursor-pointer rounded-xl border border-[#1E4D3B]/40 bg-[#E3F0E9] px-3 py-2 text-xs font-semibold text-[#1E4D3B] transition hover:bg-[#D2E7DC] sm:min-h-0 sm:flex-none sm:px-4"
               >
                 继续留在校园
               </button>
@@ -348,7 +348,7 @@ export const EndingMemoirModal: React.FC<EndingMemoirModalProps> = ({
             <button
               type="button"
               onClick={onNewRun}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#1E4D3B] px-5 py-2 text-sm font-semibold text-[#FAF6EE] shadow-sm transition hover:bg-[#2B674F] active:scale-[0.98]"
+              className="inline-flex min-h-[42px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#1E4D3B] px-4 py-2 text-sm font-semibold text-[#FAF6EE] shadow-sm transition hover:bg-[#2B674F] active:scale-[0.98] sm:min-h-0 sm:flex-none sm:px-5"
             >
               <RotateCcw className="h-4 w-4" />
               开启下一段师途

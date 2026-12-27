@@ -1,4 +1,4 @@
-const CACHE_NAME = 'chalk-and-years-v2';
+const CACHE_NAME = 'chalk-and-years-v3';
 const CORE_ASSETS = ['./manifest.webmanifest', './favicon.svg'];
 
 self.addEventListener('install', (event) => {

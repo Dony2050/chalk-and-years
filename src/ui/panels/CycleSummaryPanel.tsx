@@ -56,15 +56,15 @@ export const CycleSummaryPanel: React.FC<CycleSummaryPanelProps> = ({ world, onD
   const slip = summary?.salarySlip ?? world.lastSalarySlip;
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="flex-1 space-y-3 overflow-y-auto p-3.5">
+    <div className="flex h-full min-h-0 min-w-0 max-w-full flex-col overflow-x-hidden">
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overflow-x-hidden p-3.5 pb-6 lg:pb-3.5">
         {/* Hero Rating Card */}
         <div
           className="rounded-2xl border-2 p-3.5 shadow-xs"
           style={{ backgroundColor: rStyle.bg, borderColor: rStyle.border }}
         >
           <div className="flex items-center justify-between gap-3">
-            <div>
+            <div className="min-w-0">
               <div className="text-[10px] font-bold tracking-wider uppercase opacity-80" style={{ color: rStyle.text }}>
                 本周期教学与生活总结单
               </div>
@@ -158,10 +158,10 @@ export const CycleSummaryPanel: React.FC<CycleSummaryPanelProps> = ({ world, onD
           </div>
 
           <div className="grid grid-cols-3 gap-1.5 text-center tabular-nums">
-            <div className="rounded-lg bg-[#FAF6EE] p-2">
+            <div className="min-w-0 rounded-lg bg-[#FAF6EE] px-1 py-2">
               <div className="text-[9.5px] text-[#6E6254]">个人收支</div>
               <div
-                className={`mt-0.5 text-xs font-bold ${
+                className={`mt-0.5 truncate text-[11px] font-bold sm:text-xs ${
                   (summary?.moneyDelta ?? 0) >= 0 ? 'text-[#1E4D3B]' : 'text-[#D64545]'
                 }`}
               >
@@ -169,32 +169,32 @@ export const CycleSummaryPanel: React.FC<CycleSummaryPanelProps> = ({ world, onD
                 {formatMoney(summary?.moneyDelta ?? 0)}
               </div>
             </div>
-            <div className="rounded-lg bg-[#FAF6EE] p-2">
+            <div className="min-w-0 rounded-lg bg-[#FAF6EE] px-1 py-2">
               <div className="text-[9.5px] text-[#6E6254]">声望变化</div>
               <div
-                className={`mt-0.5 text-xs font-bold ${
+                className={`mt-0.5 truncate text-[11px] font-bold sm:text-xs ${
                   (summary?.reputationDelta ?? 0) >= 0 ? 'text-[#8A5A00]' : 'text-[#D64545]'
                 }`}
               >
                 {formatDelta(summary?.reputationDelta ?? 0)}
               </div>
             </div>
-            <div className="rounded-lg bg-[#FAF6EE] p-2">
+            <div className="min-w-0 rounded-lg bg-[#FAF6EE] px-1 py-2">
               <div className="text-[9.5px] text-[#6E6254]">当前班费</div>
-              <div className="mt-0.5 text-xs font-bold text-[#5C4E3E]">
+              <div className="mt-0.5 truncate text-[11px] font-bold text-[#5C4E3E] sm:text-xs">
                 {formatMoney(world.career.classFund)}
               </div>
             </div>
           </div>
 
           {slip && (
-            <div className="flex items-center justify-between rounded-lg border border-[#E8DDCB] bg-[#FFFDF8] px-2.5 py-1.5 text-[10.5px] text-[#5C4E3E] tabular-nums">
-              <span>
+            <div className="flex flex-wrap items-center justify-between gap-1 rounded-lg border border-[#E8DDCB] bg-[#FFFDF8] px-2.5 py-1.5 text-[10.5px] text-[#5C4E3E] tabular-nums">
+              <span className="min-w-0 break-words">
                 工资条：收入 {formatMoney(slip.grossIncome)} · 开支{' '}
                 {formatMoney(slip.livingExpense + slip.housingCost + slip.familyExpense + slip.medicalOrCare + slip.taxAndInsurance)}
               </span>
               <span
-                className={`font-bold ${slip.netChange >= 0 ? 'text-[#1E4D3B]' : 'text-[#D64545]'}`}
+                className={`shrink-0 font-bold ${slip.netChange >= 0 ? 'text-[#1E4D3B]' : 'text-[#D64545]'}`}
               >
                 净{slip.netChange >= 0 ? '+' : ''}
                 {formatMoney(slip.netChange)}
@@ -238,7 +238,7 @@ export const CycleSummaryPanel: React.FC<CycleSummaryPanelProps> = ({ world, onD
         <button
           type="button"
           onClick={() => onDispatch({ type: 'FINISH_SUMMARY_NEXT_CYCLE' })}
-          className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#D64545] py-3 text-sm font-bold text-[#FAF6EE] shadow-md transition hover:bg-[#BD3737] active:scale-[0.99]"
+          className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#D64545] py-3 text-sm font-bold text-[#FAF6EE] shadow-md transition hover:bg-[#BD3737] active:scale-[0.99]"
         >
           <span>开启下一周期</span>
           <ArrowRight className="h-4 w-4" />

@@ -73,24 +73,24 @@ export const FinanceFamilyPanel: React.FC<FinanceFamilyPanelProps> = ({ world, o
   const currentHousingIdx = HOUSING_ORDER.indexOf(player.housing);
 
   return (
-    <div className="space-y-4 p-3.5">
+    <div className="min-w-0 max-w-full space-y-4 overflow-x-hidden p-3.5 pb-6 lg:pb-3.5">
       {/* Wealth Overview */}
-      <div className="grid grid-cols-3 gap-2">
-        <div className="soft-card rounded-xl p-2.5 text-center">
+      <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
+        <div className="soft-card min-w-0 rounded-xl p-2 text-center sm:p-2.5">
           <div className="text-[10px] text-[#6E6254]">个人存款</div>
-          <div className="mt-0.5 text-sm font-bold text-[#1E4D3B] tabular-nums">
+          <div className="mt-0.5 truncate text-xs font-bold text-[#1E4D3B] tabular-nums sm:text-sm">
             {formatMoney(player.money)}
           </div>
         </div>
-        <div className="soft-card rounded-xl p-2.5 text-center">
+        <div className="soft-card min-w-0 rounded-xl p-2 text-center sm:p-2.5">
           <div className="text-[10px] text-[#6E6254]">班费余额</div>
-          <div className="mt-0.5 text-sm font-bold text-[#8A5A00] tabular-nums">
+          <div className="mt-0.5 truncate text-xs font-bold text-[#8A5A00] tabular-nums sm:text-sm">
             {formatMoney(career.classFund)}
           </div>
         </div>
-        <div className="soft-card rounded-xl p-2.5 text-center">
+        <div className="soft-card min-w-0 rounded-xl p-2 text-center sm:p-2.5">
           <div className="text-[10px] text-[#6E6254]">剩余房贷</div>
-          <div className="mt-0.5 text-sm font-bold text-[#B52B2B] tabular-nums">
+          <div className="mt-0.5 truncate text-xs font-bold text-[#B52B2B] tabular-nums sm:text-sm">
             {formatMoney(player.debt)}
           </div>
         </div>
@@ -113,8 +113,8 @@ export const FinanceFamilyPanel: React.FC<FinanceFamilyPanelProps> = ({ world, o
         {!lastSalarySlip ? (
           <p className="py-2 text-xs text-[#6E6254]">完成第一个教学周期后将生成透明工资明细。</p>
         ) : (
-          <div className="space-y-1.5 text-xs">
-            <div className="grid grid-cols-2 gap-x-4 gap-y-1 border-b border-dashed border-[#DFD1B8] pb-2">
+          <div className="space-y-1.5 text-[11px] sm:text-xs">
+            <div className="grid grid-cols-2 gap-x-2.5 gap-y-1 border-b border-dashed border-[#DFD1B8] pb-2 sm:gap-x-4">
               <div className="flex justify-between">
                 <span className="text-[#6E6254]">岗位工资</span>
                 <span className="tabular-nums">{formatMoney(lastSalarySlip.basePost)}</span>
@@ -161,7 +161,7 @@ export const FinanceFamilyPanel: React.FC<FinanceFamilyPanelProps> = ({ world, o
               )}
             </div>
 
-            <div className="grid grid-cols-2 gap-x-4 gap-y-1 border-b border-dashed border-[#DFD1B8] pb-2 text-[#7F3939]">
+            <div className="grid grid-cols-2 gap-x-2.5 gap-y-1 border-b border-dashed border-[#DFD1B8] pb-2 text-[#7F3939] sm:gap-x-4">
               <div className="flex justify-between">
                 <span>生活开销</span>
                 <span className="tabular-nums">-{formatMoney(lastSalarySlip.livingExpense)}</span>
@@ -182,7 +182,7 @@ export const FinanceFamilyPanel: React.FC<FinanceFamilyPanelProps> = ({ world, o
               </div>
             </div>
 
-            <div className="flex items-center justify-between pt-0.5 font-bold">
+            <div className="flex flex-wrap items-center justify-between gap-1 pt-0.5 font-bold">
               <span className="text-[#2B2620]">
                 应发 {formatMoney(lastSalarySlip.grossIncome)} · 净结余
               </span>
@@ -223,7 +223,7 @@ export const FinanceFamilyPanel: React.FC<FinanceFamilyPanelProps> = ({ world, o
                 }`}
               >
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <span className="font-bold text-[#2B2620]">{h.name}</span>
                     <span className="text-[10px] text-[#6E6254]">{h.sizeLabel}</span>
                     {isCurrent && (
@@ -232,7 +232,7 @@ export const FinanceFamilyPanel: React.FC<FinanceFamilyPanelProps> = ({ world, o
                       </span>
                     )}
                   </div>
-                  <div className="mt-0.5 text-[10px] text-[#6E6254]">
+                  <div className="mt-0.5 break-words text-[10px] text-[#6E6254]">
                     {h.downPayment > 0
                       ? `首付 ${formatMoney(h.downPayment)} · 月供 ${formatMoney(h.monthlyMortgage)}`
                       : `月租 ${formatMoney(h.monthlyRent)}`}
@@ -363,7 +363,7 @@ export const FinanceFamilyPanel: React.FC<FinanceFamilyPanelProps> = ({ world, o
                   onClick={() =>
                     onDispatch({ type: 'INTERACT_NPC', npcGuid: npc.guid, kind: 'chat' })
                   }
-                  className="inline-flex cursor-pointer items-center justify-center gap-1 rounded-lg border border-[#DFD1B8] bg-[#FFFDF8] py-1 text-[11px] font-medium text-[#2B2620] transition hover:border-[#1E4D3B] hover:bg-[#E3F0E9]"
+                  className="inline-flex min-h-[36px] cursor-pointer items-center justify-center gap-1 rounded-lg border border-[#DFD1B8] bg-[#FFFDF8] py-1 text-[11px] font-medium text-[#2B2620] transition hover:border-[#1E4D3B] hover:bg-[#E3F0E9] lg:min-h-0"
                 >
                   <MessageSquare className="h-3 w-3" />
                   寒暄
@@ -373,7 +373,7 @@ export const FinanceFamilyPanel: React.FC<FinanceFamilyPanelProps> = ({ world, o
                   onClick={() =>
                     onDispatch({ type: 'INTERACT_NPC', npcGuid: npc.guid, kind: 'gift' })
                   }
-                  className="inline-flex cursor-pointer items-center justify-center gap-1 rounded-lg border border-[#DFD1B8] bg-[#FFFDF8] py-1 text-[11px] font-medium text-[#8C5E32] transition hover:border-[#C28A52] hover:bg-[#FDF0C7]"
+                  className="inline-flex min-h-[36px] cursor-pointer items-center justify-center gap-1 rounded-lg border border-[#DFD1B8] bg-[#FFFDF8] py-1 text-[11px] font-medium text-[#8C5E32] transition hover:border-[#C28A52] hover:bg-[#FDF0C7] lg:min-h-0"
                 >
                   <Gift className="h-3 w-3" />
                   送礼
@@ -383,7 +383,7 @@ export const FinanceFamilyPanel: React.FC<FinanceFamilyPanelProps> = ({ world, o
                   onClick={() =>
                     onDispatch({ type: 'INTERACT_NPC', npcGuid: npc.guid, kind: 'consult' })
                   }
-                  className="inline-flex cursor-pointer items-center justify-center gap-1 rounded-lg border border-[#DFD1B8] bg-[#FFFDF8] py-1 text-[11px] font-medium text-[#1E4D3B] transition hover:border-[#1E4D3B] hover:bg-[#E3F0E9]"
+                  className="inline-flex min-h-[36px] cursor-pointer items-center justify-center gap-1 rounded-lg border border-[#DFD1B8] bg-[#FFFDF8] py-1 text-[11px] font-medium text-[#1E4D3B] transition hover:border-[#1E4D3B] hover:bg-[#E3F0E9] lg:min-h-0"
                 >
                   <Lightbulb className="h-3 w-3" />
                   请教

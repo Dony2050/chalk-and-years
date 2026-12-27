@@ -80,7 +80,7 @@ const SkillRadarChart: React.FC<{ skills: WorldState['player']['skills'] }> = ({
     }).join(' ');
 
   return (
-    <svg viewBox="0 0 220 192" className="mx-auto h-[176px] w-full max-w-[240px]" aria-label="六维专业能力雷达图">
+    <svg viewBox="0 0 220 192" className="mx-auto h-auto max-h-[176px] w-full max-w-[240px]" aria-label="六维专业能力雷达图">
       {[0.25, 0.5, 0.75, 1].map((lv) => (
         <polygon
           key={lv}
@@ -173,12 +173,12 @@ export const CareerTransferPanel: React.FC<CareerTransferPanelProps> = ({
   };
 
   return (
-    <div className="space-y-4 p-3.5">
+    <div className="min-w-0 max-w-full space-y-4 overflow-x-hidden p-3.5 pb-6 lg:pb-3.5">
       {/* Career Header */}
       <div className="paper-surface rounded-xl border border-[#C28A52] p-3.5">
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-start justify-between gap-2 sm:flex-nowrap">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5">
               <span className="rounded bg-[#1E4D3B] px-2 py-0.5 text-[10px] font-bold text-[#FAF6EE]">
                 {TITLE_LABELS[career.titleRank]}
               </span>
@@ -189,7 +189,7 @@ export const CareerTransferPanel: React.FC<CareerTransferPanelProps> = ({
             <h3 className="font-serif-title mt-1.5 text-base font-bold text-[#1E4D3B]">
               {career.roleTitle}
             </h3>
-            <p className="text-[11px] text-[#6E6254]">
+            <p className="break-words text-[11px] text-[#6E6254]">
               {TRACK_LABELS[career.track]} · {career.schoolName} · 教龄 {career.yearsTeaching} 年
             </p>
           </div>
@@ -197,7 +197,7 @@ export const CareerTransferPanel: React.FC<CareerTransferPanelProps> = ({
           <button
             type="button"
             onClick={() => onDispatch({ type: 'TOGGLE_HOMEROOM' })}
-            className={`inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition ${
+            className={`inline-flex min-h-[34px] shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition lg:min-h-0 ${
               career.isHomeroom
                 ? 'border-[#1E4D3B] bg-[#E3F0E9] text-[#1E4D3B]'
                 : 'border-[#DFD1B8] bg-[#FAF6EE] text-[#6E6254] hover:bg-[#F1E8D8]'
@@ -258,7 +258,7 @@ export const CareerTransferPanel: React.FC<CareerTransferPanelProps> = ({
           )}
         </div>
 
-        <div className="flex items-center justify-between gap-1 mb-3">
+        <div className="no-scrollbar mb-3 flex items-center justify-between gap-1 overflow-x-auto pb-0.5">
           {TITLE_RANKS.map((rank) => {
             const idx = RANK_ORDER.indexOf(rank.id);
             const passed = idx < currentRankIdx;
@@ -266,7 +266,7 @@ export const CareerTransferPanel: React.FC<CareerTransferPanelProps> = ({
             return (
               <div
                 key={rank.id}
-                className={`flex-1 rounded-lg border px-1 py-1.5 text-center text-[10px] transition ${
+                className={`min-w-[54px] flex-1 rounded-lg border px-1 py-1.5 text-center text-[10px] transition ${
                   current
                     ? 'border-[#1E4D3B] bg-[#1E4D3B] font-bold text-[#FAF6EE]'
                     : passed
@@ -377,7 +377,7 @@ export const CareerTransferPanel: React.FC<CareerTransferPanelProps> = ({
                     type="button"
                     disabled={!opt.eligible}
                     onClick={() => handleTransferClick(opt)}
-                    className="shrink-0 cursor-pointer rounded-lg bg-[#C28A52] px-2.5 py-1.5 text-[11px] font-bold text-white transition hover:bg-[#A6723F] disabled:cursor-not-allowed disabled:bg-[#CFC5B5]"
+                    className="min-h-[36px] shrink-0 cursor-pointer whitespace-nowrap rounded-lg bg-[#C28A52] px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-[#A6723F] disabled:cursor-not-allowed disabled:bg-[#CFC5B5] lg:min-h-0 lg:px-2.5"
                   >
                     {opt.kind === 'degree' ? '进修' : '申请'}
                   </button>

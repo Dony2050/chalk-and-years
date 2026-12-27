@@ -83,27 +83,27 @@ export const WeChatPhonePanel: React.FC<WeChatPhonePanelProps> = ({ world, onDis
   };
 
   return (
-    <div className="flex h-full flex-col bg-[#EDEDED]/55 p-2.5">
-      {/* Authentic phone bezel frame */}
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[22px] border-[3px] border-[#38332E] bg-[#F5F5F5] shadow-md">
+    <div className="flex h-full min-h-0 min-w-0 max-w-full flex-col overflow-x-hidden bg-white md:bg-[#EDEDED]/55 md:p-2.5">
+      {/* Authentic phone bezel frame on md+/desktop; borderless full-width native chat on mobile */}
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#F5F5F5] md:rounded-[22px] md:border-[3px] md:border-[#38332E] md:shadow-md">
         {/* Status bar / phone top */}
-        <div className="flex shrink-0 items-center justify-between bg-[#1E4D3B] px-4 py-2 text-[#FAF6EE]">
+        <div className="flex shrink-0 items-center justify-between gap-2 bg-[#1E4D3B] px-3 py-2 text-[#FAF6EE] md:px-4">
           {activeThread ? (
             <button
               type="button"
               onClick={() => setActiveThreadGuid(null)}
-              className="inline-flex cursor-pointer items-center gap-0.5 text-xs font-medium hover:opacity-85"
+              className="inline-flex min-h-[32px] shrink-0 cursor-pointer items-center gap-0.5 text-xs font-medium hover:opacity-85 md:min-h-0"
             >
               <ChevronLeft className="h-4 w-4" />
               返回
             </button>
           ) : (
-            <span className="text-xs font-bold tracking-wide">师讯通</span>
+            <span className="shrink-0 text-xs font-bold tracking-wide">师讯通</span>
           )}
-          <span className="truncate px-2 text-xs font-semibold">
+          <span className="min-w-0 truncate px-2 text-xs font-semibold">
             {activeThread ? activeThread.title : activeTabDef.label}
           </span>
-          <span className="text-[10px] opacity-80 tabular-nums">{world.clock.year}</span>
+          <span className="shrink-0 text-[10px] opacity-80 tabular-nums">{world.clock.year}</span>
         </div>
 
         {/* Thread detail view */}
@@ -141,8 +141,8 @@ export const WeChatPhonePanel: React.FC<WeChatPhonePanelProps> = ({ world, onDis
                 if (msg.isMe) {
                   return (
                     <div key={idx} className="flex justify-end gap-2">
-                      <div className="max-w-[82%]">
-                        <div className="rounded-xl rounded-tr-xs bg-[#07C160] px-3 py-2 text-xs leading-relaxed text-white shadow-xs">
+                      <div className="max-w-[85%] min-w-0 sm:max-w-[82%]">
+                        <div className="break-words rounded-xl rounded-tr-xs bg-[#07C160] px-3 py-2 text-xs leading-relaxed text-white shadow-xs">
                           {msg.text}
                         </div>
                         <div className="mt-0.5 text-right text-[9px] text-[#888]">
@@ -158,9 +158,9 @@ export const WeChatPhonePanel: React.FC<WeChatPhonePanelProps> = ({ world, onDis
                     <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#1E4D3B] text-[11px] font-bold text-[#FAF6EE]">
                       {msg.sender.slice(0, 1)}
                     </div>
-                    <div className="max-w-[80%]">
-                      <div className="mb-0.5 text-[10px] text-[#777]">{msg.sender}</div>
-                      <div className="rounded-xl rounded-tl-xs border border-[#E2E2E2] bg-white px-3 py-2 text-xs leading-relaxed text-[#222] shadow-xs">
+                    <div className="max-w-[82%] min-w-0 sm:max-w-[80%]">
+                      <div className="mb-0.5 truncate text-[10px] text-[#777]">{msg.sender}</div>
+                      <div className="break-words rounded-xl rounded-tl-xs border border-[#E2E2E2] bg-white px-3 py-2 text-xs leading-relaxed text-[#222] shadow-xs">
                         {msg.text}
                       </div>
                       <div className="mt-0.5 text-[9px] text-[#999]">{msg.timeLabel}</div>
@@ -194,7 +194,7 @@ export const WeChatPhonePanel: React.FC<WeChatPhonePanelProps> = ({ world, onDis
                             choiceId: choice.id,
                           })
                         }
-                        className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-xs font-medium transition ${
+                        className={`flex min-h-[42px] w-full cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-xs font-medium transition md:min-h-0 ${
                           isBribeAccept
                             ? 'border-[#E7B5B0] bg-[#FFF5F5] text-[#9E2A2B] hover:bg-[#FCE8E6]'
                             : isBribeRefuse
@@ -202,7 +202,7 @@ export const WeChatPhonePanel: React.FC<WeChatPhonePanelProps> = ({ world, onDis
                               : 'border-[#DCDCDC] bg-white text-[#222] hover:border-[#07C160] hover:bg-[#EFFBF4]'
                         }`}
                       >
-                        <span className="leading-snug">{choice.label}</span>
+                        <span className="min-w-0 break-words leading-snug">{choice.label}</span>
                         {isBribeAccept && (
                           <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-[#FCE8E6] px-1.5 py-0.5 text-[10px] font-bold text-[#B52B2B]">
                             <ShieldAlert className="h-3 w-3" />
@@ -309,7 +309,7 @@ export const WeChatPhonePanel: React.FC<WeChatPhonePanelProps> = ({ world, onDis
                   setChannelTab(tab.id);
                   setActiveThreadGuid(null);
                 }}
-                className={`relative flex cursor-pointer flex-col items-center gap-0.5 py-1 text-[10px] font-medium transition ${
+                className={`relative flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-0.5 whitespace-nowrap py-1 text-[10px] font-medium transition md:min-h-0 ${
                   active ? 'text-[#07C160]' : 'text-[#666] hover:text-[#222]'
                 }`}
               >

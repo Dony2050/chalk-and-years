@@ -30,9 +30,9 @@ export const AlumniMemoirPanel: React.FC<AlumniMemoirPanelProps> = ({ world }) =
     .filter((entry) => logFilter === 'all' || entry.category === logFilter);
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full min-h-0 min-w-0 max-w-full flex-col overflow-x-hidden">
       {/* Sub-tabs */}
-      <div className="flex shrink-0 gap-1 border-b border-[#DFD1B8] bg-[#FAF6EE] px-3 py-2">
+      <div className="no-scrollbar flex shrink-0 gap-1 overflow-x-auto border-b border-[#DFD1B8] bg-[#FAF6EE] px-2.5 py-2 sm:px-3">
         {(
           [
             {
@@ -56,7 +56,7 @@ export const AlumniMemoirPanel: React.FC<AlumniMemoirPanelProps> = ({ world }) =
             key={tab.id}
             type="button"
             onClick={() => setSubTab(tab.id)}
-            className={`inline-flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold transition whitespace-nowrap ${
+            className={`inline-flex min-h-[34px] flex-1 cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-lg px-1.5 py-1.5 text-[11px] font-semibold transition sm:px-2 sm:text-xs lg:min-h-0 ${
               subTab === tab.id
                 ? 'bg-[#1E4D3B] text-[#FAF6EE]'
                 : 'text-[#6E6254] hover:bg-[#F1E8D8]'
@@ -69,7 +69,7 @@ export const AlumniMemoirPanel: React.FC<AlumniMemoirPanelProps> = ({ world }) =
       </div>
 
       {/* Content */}
-      <div className="flex-1 overflow-y-auto p-3.5">
+      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-3.5 pb-6 lg:pb-3.5">
         {subTab === 'alumni' && (
           <div className="space-y-3">
             {/* Summary banner */}
@@ -112,8 +112,8 @@ export const AlumniMemoirPanel: React.FC<AlumniMemoirPanelProps> = ({ world }) =
                   const delta = Math.round(grad.bestScore - grad.baselineScore);
                   return (
                     <div key={stu.guid} className="soft-card rounded-xl p-3">
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
+                      <div className="flex flex-wrap items-start justify-between gap-2 sm:flex-nowrap">
+                        <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
                             <span className="text-sm font-bold text-[#2B2620]">{stu.name}</span>
                             <span className="rounded bg-[#F1E8D8] px-1.5 py-0.5 text-[10px] text-[#6E6254]">
@@ -188,13 +188,13 @@ export const AlumniMemoirPanel: React.FC<AlumniMemoirPanelProps> = ({ world }) =
 
         {subTab === 'log' && (
           <div className="space-y-2.5">
-            <div className="flex flex-wrap gap-1.5">
+            <div className="no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto pb-0.5 lg:flex-wrap lg:overflow-visible lg:pb-0">
               {LOG_FILTER_TABS.map((f) => (
                 <button
                   key={f.id}
                   type="button"
                   onClick={() => setLogFilter(f.id)}
-                  className={`cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
+                  className={`min-h-[30px] shrink-0 cursor-pointer whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-medium transition lg:min-h-0 ${
                     logFilter === f.id
                       ? 'bg-[#C28A52] text-[#FFFDF8]'
                       : 'border border-[#DFD1B8] bg-[#FFFDF8] text-[#6E6254] hover:bg-[#F1E8D8]'
@@ -223,7 +223,7 @@ export const AlumniMemoirPanel: React.FC<AlumniMemoirPanelProps> = ({ world }) =
                         {entry.year}年 · {entry.age}岁 · {entry.cycleLabel}
                       </span>
                     </div>
-                    <div>{entry.text}</div>
+                    <div className="break-words">{entry.text}</div>
                   </div>
                 ))
               )}

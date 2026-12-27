@@ -46,7 +46,7 @@ export const GuidedTour: React.FC<GuidedTourProps> = ({
           ? '试试点击右侧某个「+」或点下方「帮我试排一套」体验一下！'
           : `已分配 ${apUsed} AP！可继续微调，或点下一步进入开课准备。`,
       ctaLabel: '下一步',
-      posClass: 'top-[225px] right-[394px] xl:right-[438px]',
+      posClass: 'lg:top-[225px] lg:right-[394px] lg:left-auto lg:bottom-auto xl:right-[438px]',
       showAutoFill: apUsed === 0 && Boolean(onAutoFill),
     },
     {
@@ -57,7 +57,7 @@ export const GuidedTour: React.FC<GuidedTourProps> = ({
       }」按钮！接下来你将进入实时运转的 2.5D 校园课堂，体验唤醒分心学生与战术控场。`,
       tip: '提示：如果直接点「智能排班并开启演绎」，系统会自动为你配满合理方案。',
       ctaLabel: '知道了，去看课堂',
-      posClass: 'bottom-24 right-[394px] xl:right-[438px]',
+      posClass: 'lg:bottom-24 lg:right-[394px] lg:left-auto lg:top-auto xl:right-[438px]',
     },
     {
       badge: '新手引导 · 3/4',
@@ -70,7 +70,7 @@ export const GuidedTour: React.FC<GuidedTourProps> = ({
             }」即可进入实时课堂。进去后可点击异常学生气泡或底部 5 张战术技能卡！`,
       tip: '右侧已同步切换「实时课堂指挥台」，不想手操也可随时点「4x」或「跳过演绎」。',
       ctaLabel: '下一步',
-      posClass: 'top-28 left-5',
+      posClass: 'lg:top-28 lg:left-5 lg:right-auto lg:bottom-auto',
     },
     {
       badge: '新手引导 · 4/4',
@@ -78,7 +78,7 @@ export const GuidedTour: React.FC<GuidedTourProps> = ({
       desc: '每个周期结束后，留意右侧「微信」红点回复家长与工作群、守住师德红线；去「晋升」冲击五级职称与公开课奖项。每一届学生毕业都会收录进《桃李录》，陪你写完 38 年师途！',
       tip: '提示：随时可点击顶部「?」打开一页上手图解手册，或重播本引导。',
       ctaLabel: '开启师途',
-      posClass: 'top-[225px] right-[394px] xl:right-[438px]',
+      posClass: 'lg:top-[225px] lg:right-[394px] lg:left-auto lg:bottom-auto xl:right-[438px]',
     },
   ];
 
@@ -86,11 +86,11 @@ export const GuidedTour: React.FC<GuidedTourProps> = ({
 
   return (
     <div
-      className={`fixed z-40 w-[328px] max-w-[calc(100vw-2rem)] ${current.posClass} animate-fade-in-up`}
+      className={`fixed inset-x-3 bottom-[calc(68px+env(safe-area-inset-bottom,0px))] z-40 mx-auto max-h-[56dvh] w-auto max-w-md overflow-y-auto animate-fade-in-up lg:inset-x-auto lg:bottom-auto lg:mx-0 lg:max-h-none lg:w-[328px] lg:max-w-[calc(100vw-2rem)] lg:overflow-visible ${current.posClass}`}
       role="region"
       aria-label="新教师引导"
     >
-      <div className="paper-surface rounded-2xl border-2 border-[#1E4D3B] p-4 shadow-xl">
+      <div className="paper-surface rounded-2xl border-2 border-[#1E4D3B] p-3.5 shadow-xl lg:p-4">
         <div className="flex items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1 rounded-full bg-[#FDF0C7] px-2.5 py-0.5 text-[10.5px] font-bold text-[#8A5A00]">
             <Sparkles className="h-3 w-3" />

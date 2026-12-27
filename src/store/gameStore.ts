@@ -276,7 +276,7 @@ function attachEngine(eng: SimulationEngine): void {
         break;
       case 'WECHAT_RECEIVED':
         if (useGameStore.getState().activeTab !== 'wechat') {
-          useGameStore.getState().pushToast('收到新的微信消息，请留意右侧「微信」标签', 'info');
+          useGameStore.getState().pushToast('收到新的微信消息，请留意「微信」标签', 'info');
         }
         projectNow();
         break;

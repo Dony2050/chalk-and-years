@@ -55,7 +55,7 @@ export const PrincipalPanel: React.FC<PrincipalPanelProps> = ({ world, onDispatc
 
   if (!principal) {
     return (
-      <div className="space-y-4 p-4">
+      <div className="min-w-0 max-w-full space-y-4 overflow-x-hidden p-3.5 pb-6 sm:p-4 lg:pb-4">
         <div className="paper-surface rounded-2xl border border-[#C28A52] p-5 text-center">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#F1E8D8] text-[#8C5E32]">
             <Lock className="h-6 w-6" />
@@ -126,24 +126,24 @@ export const PrincipalPanel: React.FC<PrincipalPanelProps> = ({ world, onDispatc
   ];
 
   return (
-    <div className="space-y-4 p-3.5">
+    <div className="min-w-0 max-w-full space-y-4 overflow-x-hidden p-3.5 pb-6 lg:pb-3.5">
       {/* Header card */}
       <div className="rounded-xl border border-[#C28A52] bg-[#FFFDF8] p-3.5">
-        <div className="flex items-center justify-between gap-2">
-          <div>
+        <div className="flex flex-wrap items-start justify-between gap-2 sm:flex-nowrap sm:items-center">
+          <div className="min-w-0">
             <div className="flex items-center gap-1.5">
-              <Building2 className="h-4 w-4 text-[#1E4D3B]" />
-              <h3 className="font-serif-title text-base font-bold text-[#1E4D3B]">
+              <Building2 className="h-4 w-4 shrink-0 text-[#1E4D3B]" />
+              <h3 className="font-serif-title truncate text-base font-bold text-[#1E4D3B]">
                 {career.schoolName}
               </h3>
             </div>
-            <p className="mt-0.5 text-[11px] text-[#6E6254]">
+            <p className="mt-0.5 break-words text-[11px] text-[#6E6254]">
               设施 Lv.{principal.facilityLevel}/5 · 在编教师 {principal.teacherCount} 人 · 已带教青年{' '}
               {principal.youthTeachersMentored} 人
             </p>
           </div>
-          <div className="text-right">
-            <div className="flex items-center justify-end gap-1 text-[10px] text-[#6E6254]">
+          <div className="shrink-0 sm:text-right">
+            <div className="flex items-center gap-1 text-[10px] text-[#6E6254] sm:justify-end">
               <Wallet className="h-3 w-3 text-[#C28A52]" />
               学校经费
             </div>
@@ -153,9 +153,9 @@ export const PrincipalPanel: React.FC<PrincipalPanelProps> = ({ world, onDispatc
           </div>
         </div>
 
-        <div className="mt-3 grid grid-cols-3 gap-2">
+        <div className="mt-3 grid grid-cols-3 gap-1.5 sm:gap-2">
           {gauges.map((g) => (
-            <div key={g.label} className="rounded-lg border border-[#DFD1B8] bg-[#FAF6EE] p-2">
+            <div key={g.label} className="min-w-0 rounded-lg border border-[#DFD1B8] bg-[#FAF6EE] p-2">
               <div className="flex items-center gap-1 text-[10px] text-[#6E6254]">
                 {g.icon}
                 {g.label}
@@ -197,10 +197,10 @@ export const PrincipalPanel: React.FC<PrincipalPanelProps> = ({ world, onDispatc
                     : 'border-[#DFD1B8] bg-[#FAF6EE] hover:border-[#C28A52] hover:bg-[#FFFDF8]'
                 }`}
               >
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-1">
                   <span className="text-xs font-bold text-[#2B2620]">{opt.title}</span>
                   {active && (
-                    <span className="rounded bg-[#1E4D3B] px-1.5 py-0.5 text-[10px] font-bold text-[#FAF6EE]">
+                    <span className="shrink-0 rounded bg-[#1E4D3B] px-1.5 py-0.5 text-[10px] font-bold text-[#FAF6EE]">
                       推行中
                     </span>
                   )}

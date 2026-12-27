@@ -134,7 +134,7 @@ test('v2.0 UX Overhaul full end-to-end verification', async ({ page }) => {
   await page.getByRole('button', { name: /开始本周期演绎/ }).first().click();
   await page.waitForTimeout(1100);
   await expect(page.getByText(/步骤 2\/4|实时演绎/).first()).toBeVisible();
-  await expect(page.getByText(/实时课堂|异常学生|一键干预/).first()).toBeVisible();
+  await expect(page.locator('aside').getByText(/实时课堂指挥台|异常学生|一键干预/).first()).toBeVisible();
   await expect(page.getByText(/唤醒分心|整顿纪律|拆解难点|点名提问|提神解压|课后谈心/).first()).toBeVisible();
   await page.screenshot({ path: path.join(SHOTS_DIR, '08-live-classroom-command.png') });
 

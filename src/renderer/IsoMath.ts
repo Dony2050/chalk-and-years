@@ -7,8 +7,8 @@ export const TILE_H = 32;
 export const HALF_W = TILE_W / 2;
 export const HALF_H = TILE_H / 2;
 export const WALL_HEIGHT = 88;
-export const MIN_ZOOM = 0.7;
-export const MAX_ZOOM = 1.8;
+export const MIN_ZOOM = 0.42;
+export const MAX_ZOOM = 1.9;
 
 export interface ScreenPoint {
   x: number;
@@ -72,10 +72,15 @@ export function clampCameraPan(
   mapH: number,
   zoom: number
 ): ScreenPoint {
-  const spanX = Math.max(260, (mapW + mapH) * HALF_W * 0.45 * zoom);
-  const spanY = Math.max(200, (mapW + mapH) * HALF_H * 0.6 * zoom);
-  const maxPanX = Math.max(spanX, viewW * 0.48);
-  const maxPanY = Math.max(spanY, viewH * 0.48);
+  const halfMapW = (mapW + mapH) * HALF_W * 0.5 * zoom;
+  const halfMapH = (mapW + mapH) * HALF_H * 0.5 * zoom;
+  const isCompact = viewW < 640 || viewH < 480;
+  const maxPanX = isCompact
+    ? Math.max(halfMapW * 0.72, viewW * 0.28)
+    : Math.max(260, halfMapW * 0.9, viewW * 0.48);
+  const maxPanY = isCompact
+    ? Math.max(halfMapH * 0.9, viewH * 0.28)
+    : Math.max(200, halfMapH * 1.2, viewH * 0.48);
   return {
     x: Math.max(-maxPanX, Math.min(maxPanX, Number.isFinite(panX) ? panX : 0)),
     y: Math.max(-maxPanY, Math.min(maxPanY, Number.isFinite(panY) ? panY : 0)),
@@ -112,11 +117,18 @@ export function computeMapOrigin(
 
 /** 计算适配容器的初始舒适缩放倍率 */
 export function computeFitZoom(viewW: number, viewH: number, mapW: number, mapH: number): number {
-  const isoPixelW = (mapW + mapH) * HALF_W + 64;
-  const isoPixelH = (mapW + mapH) * HALF_H + WALL_HEIGHT + 72;
-  const zx = (viewW * 0.94) / isoPixelW;
-  const zy = (viewH * 0.9) / isoPixelH;
-  return clampZoom(Math.min(zx, zy, 1.32), 0.72, 1.35);
+  const isNarrow = viewW < 640;
+  const isShort = viewH < 480;
+  const padX = isNarrow ? 48 : 64;
+  const padY = isNarrow ? 44 : 72;
+  const isoPixelW = (mapW + mapH) * HALF_W + padX;
+  const isoPixelH = (mapW + mapH) * HALF_H + WALL_HEIGHT + padY;
+  const fillX = isNarrow ? 0.96 : 0.94;
+  const fillY = isNarrow || isShort ? 0.84 : 0.9;
+  const zx = (viewW * fillX) / isoPixelW;
+  const zy = (viewH * fillY) / isoPixelH;
+  const minZoom = isNarrow || isShort ? 0.44 : 0.72;
+  return clampZoom(Math.min(zx, zy, 1.32), minZoom, 1.35);
 }
 
 /** 构建等轴测菱形路径 (左上角为 (gx, gy), 尺寸 w × h) */

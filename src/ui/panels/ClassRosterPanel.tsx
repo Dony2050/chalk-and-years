@@ -117,20 +117,20 @@ export const ClassRosterPanel: React.FC<ClassRosterPanelProps> = ({
     const curPct = clampPct(selectedStudent.mastery);
 
     return (
-      <div className="space-y-3.5 p-3.5">
+      <div className="min-w-0 max-w-full space-y-3.5 overflow-x-hidden p-3.5 pb-6 lg:pb-3.5">
         <button
           type="button"
           onClick={() => onSelectStudent(null)}
-          className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#DFD1B8] bg-[#FFFDF8] px-2.5 py-1 text-xs font-medium text-[#5C4E3E] transition hover:bg-[#F1E8D8]"
+          className="inline-flex min-h-[34px] cursor-pointer items-center gap-1 rounded-lg border border-[#DFD1B8] bg-[#FFFDF8] px-2.5 py-1 text-xs font-medium text-[#5C4E3E] transition hover:bg-[#F1E8D8] lg:min-h-0"
         >
           <ChevronLeft className="h-3.5 w-3.5" />
           返回班级座次
         </button>
 
-        <div className="paper-surface rounded-2xl border border-[#C28A52] p-4">
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <div className="flex items-center gap-2">
+        <div className="paper-surface rounded-2xl border border-[#C28A52] p-3.5 sm:p-4">
+          <div className="flex flex-wrap items-start justify-between gap-2 sm:flex-nowrap">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                 <h3 className="font-serif-title text-xl font-bold text-[#1E4D3B]">
                   {selectedStudent.name}
                 </h3>
@@ -286,19 +286,19 @@ export const ClassRosterPanel: React.FC<ClassRosterPanelProps> = ({
   const highStressCount = students.filter((s) => s.stress >= 72).length;
 
   return (
-    <div className="space-y-3.5 p-3.5">
+    <div className="min-w-0 max-w-full space-y-3.5 overflow-x-hidden p-3 pb-6 sm:p-3.5 lg:pb-3.5">
       {/* Header summary */}
       <div className="rounded-xl border border-[#DFD1B8] bg-[#FFFDF8] p-3">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <h3 className="font-serif-title text-sm font-bold text-[#1E4D3B]">
+        <div className="flex flex-wrap items-center justify-between gap-2 sm:flex-nowrap">
+          <div className="min-w-0">
+            <h3 className="font-serif-title truncate text-sm font-bold text-[#1E4D3B]">
               {world.cohort.name}
             </h3>
             <p className="text-[11px] text-[#6E6254]">
               第 {world.cohort.gradeYear}/{world.cohort.maxGradeYears} 学年 · 在读 {students.length} 人
             </p>
           </div>
-          <div className="flex items-center gap-2 text-center text-[10px]">
+          <div className="flex shrink-0 items-center gap-2 text-center text-[10px]">
             <div className="rounded-lg bg-[#E3F0E9] px-2 py-1">
               <div className="text-[#2B674F]">均掌握</div>
               <div className="text-xs font-bold text-[#1E4D3B] tabular-nums">
@@ -366,18 +366,18 @@ export const ClassRosterPanel: React.FC<ClassRosterPanelProps> = ({
       </div>
 
       {/* 4x5 Interactive Seating Chart */}
-      <div className="paper-surface rounded-xl border border-[#C28A52] p-2.5">
+      <div className="paper-surface rounded-xl border border-[#C28A52] p-2 sm:p-2.5">
         <div className="mb-2 flex items-center justify-center rounded-md bg-[#1E4D3B] py-1 text-[10px] font-bold tracking-widest text-[#FAF6EE]">
           讲台 · 黑板（前排更易专注）
         </div>
 
         {swapMode && (
           <div className="mb-2 text-center text-[11px] font-medium text-[#8A5A00]">
-            {swapSourceGuid ? '请点击第二位学生完成互换' : '先点击第一位要调座的学生'}
+            {swapSourceGuid ? '请轻点第二位同学完成互换' : '先轻点第一位要调座的同学'}
           </div>
         )}
 
-        <div className="grid grid-cols-5 gap-1.5">
+        <div className="grid grid-cols-5 gap-1 sm:gap-1.5">
           {Array.from({ length: 4 }).map((_, row) =>
             Array.from({ length: 5 }).map((__, col) => {
               const key = `${row}-${col}`;
@@ -386,13 +386,14 @@ export const ClassRosterPanel: React.FC<ClassRosterPanelProps> = ({
                 return (
                   <div
                     key={key}
-                    className="flex h-[54px] items-center justify-center rounded-lg border border-dashed border-[#DFD1B8] bg-[#FAF6EE]/50 text-[10px] text-[#B8A890]"
+                    className="flex h-[54px] min-w-0 items-center justify-center rounded-lg border border-dashed border-[#DFD1B8] bg-[#FAF6EE]/50 text-[10px] text-[#B8A890]"
                   >
                     空座
                   </div>
                 );
               }
               const heat = getHeatmapColor(stu, heatmap);
+              const stateMeta = STUDENT_STATE_LABELS[stu.liveState];
               const isSwapSelected = swapSourceGuid === stu.guid;
               const isDragTarget = dragOverSeat === key;
 
@@ -420,12 +421,17 @@ export const ClassRosterPanel: React.FC<ClassRosterPanelProps> = ({
                     backgroundColor: heat.bg,
                     borderColor: isSwapSelected || isDragTarget ? '#1E4D3B' : heat.border,
                   }}
-                  className={`flex h-[54px] cursor-pointer flex-col items-center justify-center rounded-lg border-[1.5px] px-0.5 text-center transition hover:brightness-95 ${
+                  className={`relative flex h-[54px] min-w-0 cursor-pointer flex-col items-center justify-center rounded-lg border-[1.5px] px-0.5 text-center transition hover:brightness-95 ${
                     isSwapSelected || isDragTarget ? 'ring-2 ring-[#F5C451] scale-[1.03]' : ''
                   }`}
                   title={`${stu.name}（可拖拽或点击调座）· 掌握${Math.round(stu.mastery)} 专注${Math.round(stu.focus)} 压力${Math.round(stu.stress)}`}
                 >
-                  <span className="max-w-full truncate text-[11px] font-bold text-[#2B2620]">
+                  <span
+                    aria-hidden="true"
+                    className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full"
+                    style={{ backgroundColor: stateMeta.color }}
+                  />
+                  <span className="max-w-full truncate whitespace-nowrap text-[10.5px] font-bold leading-tight text-[#2B2620] sm:text-[11px]">
                     {stu.name}
                   </span>
                   <span className="text-[10px] font-semibold text-[#5C4E3E] tabular-nums">
@@ -437,7 +443,8 @@ export const ClassRosterPanel: React.FC<ClassRosterPanelProps> = ({
           )}
         </div>
         <p className="mt-1.5 text-center text-[10px] text-[#8C7B65]">
-          支持直接拖拽互换座位，或点击上方「点击调座」按钮依次选择两人
+          <span className="lg:hidden">点上方「点击调座」后，轻点两位同学即可互换座位</span>
+          <span className="hidden lg:inline">支持直接拖拽互换座位，或点击上方「点击调座」按钮依次选择两人</span>
         </p>
       </div>
 
