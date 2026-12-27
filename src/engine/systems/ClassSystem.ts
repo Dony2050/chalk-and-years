@@ -36,6 +36,16 @@ function getSeatTile(seatRow: number, seatCol: number): { x: number; y: number }
   return { x, y };
 }
 
+export function pushLiveLog(state: WorldState, text: string): void {
+  if (!Array.isArray(state.liveClass.liveLogs)) {
+    state.liveClass.liveLogs = [];
+  }
+  state.liveClass.liveLogs.unshift(text);
+  if (state.liveClass.liveLogs.length > 8) {
+    state.liveClass.liveLogs.length = 8;
+  }
+}
+
 function pushLog(
   state: WorldState,
   category: 'student' | 'career' | 'milestone',
@@ -537,7 +547,9 @@ export function tickLiveClass(
   const students = state.cohort.students;
   if (students.length === 0) return;
 
-  const isLecture = state.liveClass.active && state.liveClass.phaseLabel === 'lecture';
+  const isLecture =
+    state.liveClass.active &&
+    (state.liveClass.phaseLabel === 'morning_read' || state.liveClass.phaseLabel === 'lecture');
   const roomBonus = (state.stats.roomRatings.classroom ?? 0) * 0.08;
 
   let sumFocus = 0;
@@ -549,9 +561,10 @@ export function tickLiveClass(
     if (s.stateTimer <= 0) {
       s.stateTimer = rng.range(3.2, 6.8);
       if (isLecture) {
-        const distractBias = clamp((68 - s.focus + (s.seatRow === 3 ? 8 : 0)) / 100, 0.06, 0.62);
-        const anxietyBias = clamp((s.stress - 66) / 60, 0, 0.45);
-        const inspireBias = clamp((s.focus + s.confidence - 115) / 140 + roomBonus / 100, 0.08, 0.42);
+        const distractBias = clamp((68 - s.focus + (s.seatRow === 3 ? 8 : 0)) / 100, 0.08, 0.62);
+        const anxietyBias = clamp((s.stress - 66) / 60, 0, 0.42);
+        // 压低常驻 inspired 比例（<=15%），把视觉焦点留给需要点击干预的异常学生
+        const inspireBias = clamp((s.focus + s.confidence - 130) / 220 + roomBonus / 220, 0.04, 0.15);
         const roll = rng.next();
 
         let nextState: StudentLiveState = 'listening';
@@ -584,7 +597,8 @@ export function tickLiveClass(
           }
         }
       } else {
-        s.liveState = s.stress >= 76 ? 'anxious' : rng.chance(0.35) ? 'inspired' : 'listening';
+        // 非授课时段（课间/晚间/结算）保持安静 listening，杜绝满屏亮灯泡
+        s.liveState = 'listening';
       }
     }
 
@@ -688,6 +702,7 @@ export function useClassroomSkill(
         text: recovered > 0 ? `巡堂收心 ×${recovered}` : '纪律稳固',
         color: '#2E7D32',
       });
+      pushLiveLog(state, recovered > 0 ? `巡堂走动：唤醒 ${recovered} 名分心学生，纪律回升` : '巡堂走动：全班专注稳固，纪律小幅提升');
       emit({ type: 'SFX', sfx: 'click' });
       break;
     }
@@ -708,6 +723,7 @@ export function useClassroomSkill(
           text: `${target.name} 专注+16`,
           color: '#1E4D3B',
         });
+        pushLiveLog(state, `精准提问：${target.name} 专注+16、掌握+2.2`);
       }
       state.player.skills.pedagogy = clamp(state.player.skills.pedagogy + 3, 0, 1000);
       emit({ type: 'SFX', sfx: 'click' });
@@ -730,6 +746,7 @@ export function useClassroomSkill(
         text: '板书拆解 全班听懂↑',
         color: '#F5C451',
       });
+      pushLiveLog(state, '板书拆解：化解难点卡壳，全班掌握+1.4');
       emit({ type: 'SFX', sfx: 'chalk' });
       break;
     }
@@ -756,6 +773,7 @@ export function useClassroomSkill(
         text: `趣味拓展 顿悟×${sparked}`,
         color: '#D97706',
       });
+      pushLiveLog(state, `趣味拓展：点亮 ${sparked} 名学生灵感，全班压力-5`);
       emit({ type: 'SFX', sfx: 'fanfare' });
       break;
     }
@@ -781,6 +799,7 @@ export function useClassroomSkill(
           text: `约谈 ${talkTarget.name} 压力-9`,
           color: '#D64545',
         });
+        pushLiveLog(state, `课间约谈：轻声鼓励 ${talkTarget.name}（压力-9、信任+8）`);
       }
       state.player.skills.communication = clamp(state.player.skills.communication + 4, 0, 1000);
       emit({ type: 'SFX', sfx: 'click' });
@@ -789,6 +808,82 @@ export function useClassroomSkill(
   }
 
   emit({ type: 'STATE_CHANGED', reason: 'classroom_skill_used' });
+  return true;
+}
+
+export function interveneStudent(
+  state: WorldState,
+  studentGuid: string,
+  action: 'wake' | 'coach' | 'calm',
+  rng: SeededRNG,
+  emit: EmitFn,
+): boolean {
+  const s = state.cohort.students.find((x) => x.guid === studentGuid);
+  if (!s) return false;
+
+  const energyCost = action === 'coach' ? 3 : 2;
+  if (state.player.motives.energy < energyCost) {
+    emit({ type: 'TOAST', text: '精力不足，暂无法发起课堂个别干预。', tone: 'warning' });
+    return false;
+  }
+
+  state.player.motives.energy = clamp(state.player.motives.energy - energyCost, 0, 100);
+  state.liveClass.interventionsCount += 1;
+  const pos = getSeatTile(s.seatRow, s.seatCol);
+
+  if (action === 'wake') {
+    s.liveState = 'listening';
+    s.stateTimer = rng.range(6, 9);
+    s.focus = clamp(s.focus + 14, 0, 100);
+    s.respect = clamp(s.respect + 3, 0, 100);
+    state.player.skills.classMgmt = clamp(state.player.skills.classMgmt + 1, 0, 1000);
+    emit({ type: 'PARTICLE', scene: 'classroom', kind: 'spark', tileX: pos.x, tileY: pos.y });
+    emit({
+      type: 'FLOATING_TEXT',
+      scene: 'classroom',
+      tileX: pos.x,
+      tileY: pos.y,
+      text: `${s.name} 专注+14`,
+      color: '#15803D',
+    });
+    pushLiveLog(state, `唤醒提问：${s.name} 恢复专注（专注+14、尊敬+3）`);
+  } else if (action === 'coach') {
+    s.liveState = 'inspired';
+    s.stateTimer = rng.range(6, 9);
+    s.mastery = clamp(s.mastery + 1.8, 0, 100);
+    s.focus = clamp(s.focus + 10, 0, 100);
+    state.player.skills.pedagogy = clamp(state.player.skills.pedagogy + 1, 0, 1000);
+    emit({ type: 'PARTICLE', scene: 'classroom', kind: 'bulb', tileX: pos.x, tileY: pos.y });
+    emit({
+      type: 'FLOATING_TEXT',
+      scene: 'classroom',
+      tileX: pos.x,
+      tileY: pos.y,
+      text: `${s.name} 听懂+1.8`,
+      color: '#15803D',
+    });
+    pushLiveLog(state, `单独点拨：${s.name} 豁然开朗（掌握+1.8、专注+10）`);
+  } else {
+    s.liveState = 'listening';
+    s.stateTimer = rng.range(6, 9);
+    s.stress = clamp(s.stress - 10, 0, 100);
+    s.trust = clamp(s.trust + 8, 0, 100);
+    s.confidence = clamp(s.confidence + 6, 0, 100);
+    state.player.skills.communication = clamp(state.player.skills.communication + 1, 0, 1000);
+    emit({ type: 'PARTICLE', scene: 'classroom', kind: 'heart', tileX: pos.x, tileY: pos.y });
+    emit({
+      type: 'FLOATING_TEXT',
+      scene: 'classroom',
+      tileX: pos.x,
+      tileY: pos.y,
+      text: `${s.name} 压力-10`,
+      color: '#15803D',
+    });
+    pushLiveLog(state, `轻声安抚：${s.name} 放松不少（压力-10、信任+8）`);
+  }
+
+  emit({ type: 'SFX', sfx: 'click' });
+  emit({ type: 'STATE_CHANGED', reason: 'student_intervened' });
   return true;
 }
 
@@ -809,7 +904,8 @@ export function clickStudent(
     s.liveState === 'confused' ||
     s.liveState === 'anxious'
   ) {
-    const inspire = s.liveState === 'confused' || rng.chance(0.45);
+    const prevState = s.liveState;
+    const inspire = prevState === 'confused' || rng.chance(0.45);
     s.liveState = inspire ? 'inspired' : 'listening';
     s.stateTimer = rng.range(5, 8);
     s.focus = clamp(s.focus + 10, 0, 100);
@@ -817,6 +913,7 @@ export function clickStudent(
     s.stress = clamp(s.stress - 3, 0, 100);
     s.mastery = clamp(s.mastery + 0.8, 0, 100);
     state.player.skills.communication = clamp(state.player.skills.communication + 1, 0, 1000);
+    state.liveClass.interventionsCount += 1;
     emit({
       type: 'PARTICLE',
       scene: 'classroom',
@@ -824,15 +921,28 @@ export function clickStudent(
       tileX: pos.x,
       tileY: pos.y,
     });
+    const textLabel =
+      prevState === 'confused'
+        ? `${s.name} 听懂+0.8`
+        : prevState === 'anxious'
+          ? `${s.name} 压力-3`
+          : `${s.name} 专注+10`;
     emit({
       type: 'FLOATING_TEXT',
       scene: 'classroom',
       tileX: pos.x,
       tileY: pos.y,
-      text: `${s.name} ${inspire ? '豁然开朗' : '专注+10'}`,
-      color: inspire ? '#D97706' : '#1E4D3B',
+      text: textLabel,
+      color: '#15803D',
     });
+    pushLiveLog(state, `课堂互动：轻点安抚 ${s.name}（${textLabel.replace(`${s.name} `, '')}）`);
   } else {
+    // 简短防连刷保护：刚被鼓励过且仍专注的学生不重复叠加属性
+    if (s.stateTimer > 11) {
+      emit({ type: 'SFX', sfx: 'click' });
+      return;
+    }
+    s.stateTimer = 14;
     s.trust = clamp(s.trust + 2, 0, 100);
     s.confidence = clamp(s.confidence + 2, 0, 100);
     emit({ type: 'PARTICLE', scene: 'classroom', kind: 'heart', tileX: pos.x, tileY: pos.y });
@@ -842,8 +952,9 @@ export function clickStudent(
       tileX: pos.x,
       tileY: pos.y,
       text: `点赞鼓励 +2`,
-      color: '#D64545',
+      color: '#15803D',
     });
+    pushLiveLog(state, `点赞鼓励：${s.name} 自信+2、信任+2`);
   }
 
   emit({ type: 'SFX', sfx: 'click' });

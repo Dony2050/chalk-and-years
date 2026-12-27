@@ -34,7 +34,7 @@ export type DrawerTab =
   | 'principal'
   | 'finance'
   | 'alumni';
-export type ModalKind = 'save' | 'settings' | null;
+export type ModalKind = 'save' | 'settings' | 'playbook' | null;
 
 export interface ToastItem {
   id: number;
@@ -121,10 +121,17 @@ function shallowCloneWorld(state: WorldState): WorldState {
     schedule: {
       ...state.schedule,
       allocations: { ...state.schedule.allocations },
+      lastAllocations: state.schedule.lastAllocations
+        ? { ...state.schedule.lastAllocations }
+        : undefined,
     },
     liveClass: {
       ...state.liveClass,
       activeSkillCooldowns: { ...state.liveClass.activeSkillCooldowns },
+      liveLogs: state.liveClass.liveLogs ? [...state.liveClass.liveLogs] : undefined,
+      executedActivityIds: state.liveClass.executedActivityIds
+        ? [...state.liveClass.executedActivityIds]
+        : undefined,
     },
     wechatThreads: [...state.wechatThreads],
     npcs: [...state.npcs],
@@ -190,11 +197,18 @@ function attachEngine(eng: SimulationEngine): void {
   detachEngine();
   engineInstance = eng;
   lastAutoSaveCycle = eng.getState().clock.totalCycles;
+  let lastProjectedPhase = eng.getState().clock.phase;
 
   const projectNow = () => {
     lastProjectedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
     const s = eng.getState();
-    useGameStore.setState({ world: shallowCloneWorld(s) });
+    const phaseChanged = s.clock.phase !== lastProjectedPhase;
+    lastProjectedPhase = s.clock.phase;
+    if (phaseChanged && (s.clock.phase === 'live_campus' || s.clock.phase === 'summary')) {
+      useGameStore.setState({ world: shallowCloneWorld(s), activeTab: 'schedule' });
+    } else {
+      useGameStore.setState({ world: shallowCloneWorld(s) });
+    }
   };
 
   const scheduleProject = () => {
@@ -360,7 +374,16 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     if (cmd.type === 'SET_SCENE') {
       set({ buildModeDefId: null });
     }
+    if (cmd.type === 'FINISH_SUMMARY_NEXT_CYCLE') {
+      set({ selectedStudentGuid: null });
+    }
     eng.dispatch(cmd);
+    if (cmd.type === 'START_LIVE_CYCLE') {
+      const nextPhase = eng.getState().clock.phase;
+      if (nextPhase === 'live_campus' || nextPhase === 'summary') {
+        set({ activeTab: 'schedule' });
+      }
+    }
   },
 
   setScreen: (screen) => set({ screen }),

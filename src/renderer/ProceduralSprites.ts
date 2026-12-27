@@ -1181,6 +1181,23 @@ function drawFallbackProp(
   drawIsoBox(ctx, gx + 0.28, gy + 0.28, Math.max(0.4, w - 0.56), Math.max(0.4, h - 0.56), 18, 6, originX, originY, zoom, '#FFFDF8', '#E5DCCB', '#CFC3AE');
 }
 
+function getActionableStateAccent(state: StudentLiveState): { border: string; glow: string } {
+  switch (state) {
+    case 'sleepy':
+      return { border: '#6C89BD', glow: 'rgba(108, 137, 189, 0.34)' };
+    case 'chatting':
+      return { border: '#E89D42', glow: 'rgba(232, 157, 66, 0.3)' };
+    case 'phone':
+      return { border: '#D64545', glow: 'rgba(214, 69, 69, 0.36)' };
+    case 'confused':
+      return { border: '#9B75B8', glow: 'rgba(155, 117, 184, 0.34)' };
+    case 'anxious':
+      return { border: '#D96B4F', glow: 'rgba(217, 107, 79, 0.32)' };
+    default:
+      return { border: '#F5C451', glow: 'rgba(245, 196, 81, 0.24)' };
+  }
+}
+
 /** 绘制学生课桌与可爱坐姿学生（含实时气泡、悬停高亮与微动效） */
 export function drawStudentAtDesk(
   ctx: CanvasRenderingContext2D,
@@ -1192,19 +1209,54 @@ export function drawStudentAtDesk(
   zoom: number,
   animTime: number,
   isHovered: boolean,
-  isLive: boolean
+  showStudentBubbles: boolean
 ): void {
   const deskCenter = gridToScreen(gx + 0.45, gy + 0.45, originX, originY, zoom, 0);
   drawContactShadow(ctx, deskCenter.x, deskCenter.y + 3 * zoom, 18 * zoom, 9 * zoom, 0.16);
 
+  const isActionable =
+    student.liveState === 'sleepy' ||
+    student.liveState === 'confused' ||
+    student.liveState === 'chatting' ||
+    student.liveState === 'phone' ||
+    student.liveState === 'anxious';
+  const accent = getActionableStateAccent(student.liveState);
+
   if (isHovered) {
     ctx.save();
-    ctx.strokeStyle = '#F5C451';
-    ctx.fillStyle = 'rgba(245, 196, 81, 0.24)';
-    ctx.lineWidth = Math.max(1.2, 2.2 * zoom);
+    if (showStudentBubbles && isActionable) {
+      // 可直接点击干预的异常学生：强调色呼吸悬停环 + 外圈柔光
+      const pulse = 1 + 0.05 * Math.sin(animTime * 6);
+      ctx.strokeStyle = accent.glow;
+      ctx.lineWidth = Math.max(2, 3.8 * zoom);
+      ctx.beginPath();
+      ctx.ellipse(deskCenter.x, deskCenter.y + 1 * zoom, 25 * zoom * pulse, 13 * zoom * pulse, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = accent.border;
+      ctx.fillStyle = accent.glow.replace(/0\.\d+\)$/, '0.18)');
+      ctx.lineWidth = Math.max(1.4, 2.2 * zoom);
+      ctx.beginPath();
+      ctx.ellipse(deskCenter.x, deskCenter.y + 1 * zoom, 21.5 * zoom, 10.8 * zoom, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.strokeStyle = '#F5C451';
+      ctx.fillStyle = 'rgba(245, 196, 81, 0.22)';
+      ctx.lineWidth = Math.max(1.2, 2 * zoom);
+      ctx.beginPath();
+      ctx.ellipse(deskCenter.x, deskCenter.y + 1 * zoom, 21.5 * zoom, 10.8 * zoom, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+  } else if (showStudentBubbles && isActionable) {
+    // 非悬停时极轻柔的可交互底圈提示
+    ctx.save();
+    ctx.strokeStyle = accent.glow;
+    ctx.lineWidth = Math.max(0.9, 1.3 * zoom);
     ctx.beginPath();
-    ctx.ellipse(deskCenter.x, deskCenter.y + 1 * zoom, 22 * zoom, 11 * zoom, 0, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.ellipse(deskCenter.x, deskCenter.y + 1 * zoom, 20.5 * zoom, 10.2 * zoom, 0, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
   }
@@ -1219,8 +1271,16 @@ export function drawStudentAtDesk(
   const skin = SKIN_TONES[seed % SKIN_TONES.length] ?? '#F8D4B7';
   const hair = HAIR_COLORS[(seed * 3) % HAIR_COLORS.length] ?? '#2A2320';
   const shirt = student.gender === 'F' ? (STUDENT_SHIRTS[(seed + 1) % STUDENT_SHIRTS.length] ?? '#E57A6D') : (STUDENT_SHIRTS[seed % STUDENT_SHIRTS.length] ?? '#4C7AA8');
-  const bob = isLive ? Math.sin(animTime * 2.8 + seed) * 1.1 * zoom : Math.sin(animTime * 1.6 + seed) * 0.5 * zoom;
-  const headTilt = student.liveState === 'sleepy' ? 0.34 : student.liveState === 'confused' ? -0.18 : 0;
+  const bob = showStudentBubbles
+    ? Math.sin(animTime * 2.6 + seed) * 0.9 * zoom
+    : Math.sin(animTime * 1.4 + seed) * 0.4 * zoom;
+  const headTilt = showStudentBubbles
+    ? student.liveState === 'sleepy'
+      ? 0.32
+      : student.liveState === 'confused'
+        ? -0.16
+        : 0
+    : 0;
 
   const sp = gridToScreen(gx + 0.46, gy + 0.56, originX, originY, zoom, 8);
   // 椅子靠背
@@ -1229,8 +1289,8 @@ export function drawStudentAtDesk(
   ctx.save();
   ctx.translate(sp.x, sp.y + bob);
 
-  // 身体（校服衬衣/马甲）
-  ctx.fillStyle = student.liveState === 'inspired' ? '#F5C451' : shirt;
+  // 身体（保持校服颜色清爽，顿悟仅点缀暖金领饰徽记，不再整件变亮黄）
+  ctx.fillStyle = shirt;
   roundRectPath(ctx, -6.5 * zoom, -12 * zoom, 13 * zoom, 12.5 * zoom, 4 * zoom);
   ctx.fill();
   ctx.fillStyle = UNIFORM_TOP;
@@ -1240,8 +1300,17 @@ export function drawStudentAtDesk(
   ctx.lineTo(3.5 * zoom, -12 * zoom);
   ctx.closePath();
   ctx.fill();
+  if (showStudentBubbles && student.liveState === 'inspired') {
+    ctx.strokeStyle = '#EAB308';
+    ctx.lineWidth = Math.max(0.8, 1.2 * zoom);
+    ctx.beginPath();
+    ctx.moveTo(-3.5 * zoom, -12 * zoom);
+    ctx.lineTo(0, -6.5 * zoom);
+    ctx.lineTo(3.5 * zoom, -12 * zoom);
+    ctx.stroke();
+  }
 
-  // 头部（可随打瞌睡歪头）
+  // 头部（仅在实时授课时随打瞌睡/困惑微歪）
   ctx.save();
   ctx.translate(0, -14 * zoom);
   ctx.rotate(headTilt);
@@ -1278,31 +1347,46 @@ export function drawStudentAtDesk(
   ctx.arc(3.6 * zoom, -3.2 * zoom, 1.5 * zoom, 0, Math.PI * 2);
   ctx.fill();
 
-  // 若是专注顿悟或举手，伸出可爱小手臂
-  if (student.liveState === 'inspired') {
+  // 仅实时授课时呈现自然柔和的举手或桌下手机微光
+  if (showStudentBubbles && student.liveState === 'inspired') {
     ctx.strokeStyle = shirt;
-    ctx.lineWidth = Math.max(1.5, 2.8 * zoom);
+    ctx.lineWidth = Math.max(1.3, 2.2 * zoom);
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(5.5 * zoom, 4 * zoom);
-    ctx.lineTo(8.5 * zoom, -5 * zoom - Math.abs(Math.sin(animTime * 4 + seed)) * 2 * zoom);
+    ctx.moveTo(5.2 * zoom, 4.2 * zoom);
+    ctx.lineTo(7.4 * zoom, -2.4 * zoom - Math.abs(Math.sin(animTime * 2.4 + seed)) * 1.1 * zoom);
     ctx.stroke();
-  } else if (student.liveState === 'phone') {
-    // 桌下小手机蓝光
+  } else if (showStudentBubbles && student.liveState === 'phone') {
     ctx.fillStyle = '#89D1F5';
-    ctx.fillRect(-3.5 * zoom, 2 * zoom, 4.2 * zoom, 6 * zoom);
+    ctx.fillRect(-3.2 * zoom, 2 * zoom, 3.8 * zoom, 5.4 * zoom);
   }
 
   ctx.restore();
   ctx.restore();
 
-  // 3. 实时状态气泡（listening 时仅呈现轻柔绿点微光，减少视觉噪音）
-  if (student.liveState !== 'listening') {
-    drawStateBubble(ctx, sp.x, sp.y - 31 * zoom + bob, student.liveState, zoom, animTime + seed);
+  // 3. 实时状态气泡：非授课/夜间不绘制任何大灯泡气泡，仅保留极小 pendingTalk 圆点
+  if (showStudentBubbles) {
+    if (student.liveState === 'inspired') {
+      drawInspiredSpark(ctx, sp.x + 8.5 * zoom, sp.y - 23.5 * zoom + bob, zoom, animTime + seed);
+    } else if (isActionable) {
+      drawStateBubble(ctx, sp.x, sp.y - 30 * zoom + bob, student.liveState, zoom, animTime + seed, isHovered);
+    } else if (student.pendingTalk) {
+      drawMiniBadge(ctx, sp.x + 8 * zoom, sp.y - 25 * zoom, '!', '#E6A23C', zoom);
+    }
   } else if (student.pendingTalk) {
-    drawMiniBadge(ctx, sp.x + 8 * zoom, sp.y - 25 * zoom, '!', '#E6A23C', zoom);
+    ctx.save();
+    ctx.fillStyle = '#E6A23C';
+    ctx.strokeStyle = 'rgba(255, 253, 248, 0.9)';
+    ctx.lineWidth = Math.max(0.8, 1 * zoom);
+    ctx.beginPath();
+    ctx.arc(sp.x + 7.5 * zoom, sp.y - 24 * zoom, 3.2 * zoom, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
   }
 }
+
+const TEACHER_NOISE_BUBBLE_RE = /饮水|接温水|喝水|喝茶|泡茶|空调|风扇|休息|小憩|歇息|伸懒腰|润喉/;
 
 /** 渲染自由站立/走动角色（教师、同事、家人） */
 export function drawLiveActor(
@@ -1314,7 +1398,8 @@ export function drawLiveActor(
   originY: number,
   zoom: number,
   animTime: number,
-  appearance?: AppearanceConfig
+  appearance?: AppearanceConfig,
+  suppressNoiseBubble = false
 ): void {
   const foot = gridToScreen(drawGx + 0.5, drawGy + 0.5, originX, originY, zoom, 0);
   drawContactShadow(ctx, foot.x, foot.y + 1 * zoom, 11 * zoom, 5.5 * zoom, 0.24);
@@ -1397,17 +1482,15 @@ export function drawLiveActor(
 
   ctx.restore();
 
-  // 气泡或简短头顶名牌
-  if (actor.bubbleIcon || actor.bubbleText) {
-    drawActorSpeechBubble(
-      ctx,
-      foot.x,
-      foot.y - 47 * zoom - walkBob,
-      actor.bubbleText || actor.bubbleIcon || '',
-      zoom
-    );
+  // 气泡或简短头顶名牌（授课时过滤教师空白或非教学饮水/休息类噪声气泡）
+  const rawText = actor.bubbleText?.trim() ?? '';
+  const hideTeacherNoise =
+    isTeacher && suppressNoiseBubble && (!rawText || TEACHER_NOISE_BUBBLE_RE.test(rawText));
+  const bubbleLabel = hideTeacherNoise ? '' : rawText || (!suppressNoiseBubble ? actor.bubbleIcon || '' : '');
+  if (bubbleLabel) {
+    drawActorSpeechBubble(ctx, foot.x, foot.y - 46 * zoom - walkBob, bubbleLabel, zoom);
   } else if (isTeacher) {
-    drawMiniNameTag(ctx, foot.x, foot.y - 47 * zoom - walkBob, actor.name, '#1E4D3B', zoom);
+    drawMiniNameTag(ctx, foot.x, foot.y - 46 * zoom - walkBob, actor.name, '#1E4D3B', zoom);
   }
 }
 
@@ -1601,69 +1684,138 @@ export function drawAvatarPreview(
   );
 }
 
-/** 学生情绪状态圆润气泡 */
+/** 顿悟微光角标：小巧暖金四角星，不抢夺异常干预学生注意力 */
+function drawInspiredSpark(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  zoom: number,
+  phase: number
+): void {
+  const pulse = 0.88 + 0.14 * Math.sin(phase * 2.6);
+  const r = 4.5 * zoom * pulse;
+  const floatY = y + Math.sin(phase * 2.2) * 1.1 * zoom;
+
+  ctx.save();
+  ctx.translate(x, floatY);
+
+  const glow = ctx.createRadialGradient(0, 0, r * 0.1, 0, 0, r * 1.8);
+  glow.addColorStop(0, 'rgba(245, 196, 81, 0.42)');
+  glow.addColorStop(1, 'rgba(245, 196, 81, 0)');
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 1.8, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#F5C451';
+  ctx.strokeStyle = 'rgba(217, 152, 22, 0.65)';
+  ctx.lineWidth = Math.max(0.6, 0.85 * zoom);
+  ctx.beginPath();
+  for (let i = 0; i < 4; i++) {
+    const a = (i * Math.PI) / 2;
+    const ox = Math.cos(a) * r;
+    const oy = Math.sin(a) * r;
+    const ix = Math.cos(a + Math.PI / 4) * r * 0.34;
+    const iy = Math.sin(a + Math.PI / 4) * r * 0.34;
+    if (i === 0) ctx.moveTo(ox, oy);
+    else ctx.lineTo(ox, oy);
+    ctx.lineTo(ix, iy);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = '#FFFDF5';
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.24, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/** 学生异常状态可点击圆润气泡（仅用于需要玩家干预的 5 类状态） */
 function drawStateBubble(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
   state: StudentLiveState,
   zoom: number,
-  phase: number
+  phase: number,
+  isHovered = false
 ): void {
-  const floatY = y + Math.sin(phase * 3.2) * 2.2 * zoom;
   let glyph = '';
-  let border = '#DFD1B8';
-  let fill = 'rgba(255, 253, 248, 0.96)';
-
   switch (state) {
-    case 'inspired':
-      glyph = '💡';
-      border = '#EAB308';
-      fill = 'rgba(255, 251, 226, 0.97)';
-      break;
     case 'sleepy':
       glyph = '💤';
-      border = '#7E96BD';
       break;
     case 'chatting':
       glyph = '💬';
-      border = '#E89D42';
       break;
     case 'phone':
       glyph = '📱';
-      border = '#D64545';
       break;
     case 'confused':
       glyph = '❓';
-      border = '#9B75B8';
       break;
     case 'anxious':
       glyph = '😰';
-      border = '#D96B4F';
       break;
     default:
       return;
   }
 
-  const r = 9.5 * zoom;
+  const accent = getActionableStateAccent(state);
+  const floatY = y + Math.sin(phase * 3.4) * 2.3 * zoom;
+  const popScale = (isHovered ? 1.12 : 1.0) * (1 + 0.04 * Math.sin(phase * 3.8));
+  const r = 8.8 * zoom * popScale;
+  const needsUrgentHalo = state === 'sleepy' || state === 'phone' || state === 'confused';
+
   ctx.save();
-  ctx.fillStyle = fill;
-  ctx.strokeStyle = border;
-  ctx.lineWidth = Math.max(1, 1.5 * zoom);
+  // 温和呼吸光晕环：强化 sleep/phone/confused 的可点击识别度
+  if (needsUrgentHalo) {
+    const wave = (phase * 0.85) % 1;
+    const haloR = r + wave * 6.5 * zoom;
+    ctx.strokeStyle = accent.border;
+    ctx.globalAlpha = (1 - wave) * (isHovered ? 0.58 : 0.42);
+    ctx.lineWidth = Math.max(1, 1.5 * zoom);
+    ctx.beginPath();
+    ctx.arc(x, floatY, haloR, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  // 柔和彩色外环微光
+  ctx.strokeStyle = accent.glow;
+  ctx.lineWidth = Math.max(1.5, 2.8 * zoom);
+  ctx.beginPath();
+  ctx.arc(x, floatY, r + 1.2 * zoom, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // 主体圆润气泡带轻微投影
+  ctx.shadowColor = 'rgba(43, 38, 32, 0.16)';
+  ctx.shadowBlur = 4 * zoom;
+  ctx.shadowOffsetY = 1.5 * zoom;
+  ctx.fillStyle = 'rgba(255, 253, 248, 0.96)';
+  ctx.strokeStyle = accent.border;
+  ctx.lineWidth = Math.max(1.1, 1.65 * zoom);
   ctx.beginPath();
   ctx.arc(x, floatY, r, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
+  ctx.shadowColor = 'transparent';
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetY = 0;
+
   // 小尾巴
+  ctx.fillStyle = 'rgba(255, 253, 248, 0.96)';
   ctx.beginPath();
-  ctx.moveTo(x - 2.6 * zoom, floatY + r - 1 * zoom);
-  ctx.lineTo(x, floatY + r + 3.8 * zoom);
-  ctx.lineTo(x + 2.6 * zoom, floatY + r - 1 * zoom);
+  ctx.moveTo(x - 2.3 * zoom, floatY + r - 1 * zoom);
+  ctx.lineTo(x, floatY + r + 3.2 * zoom);
+  ctx.lineTo(x + 2.3 * zoom, floatY + r - 1 * zoom);
   ctx.closePath();
   ctx.fill();
 
-  ctx.font = `${Math.max(8, Math.round(10.5 * zoom))}px "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+  ctx.font = `${Math.max(8, Math.round(9.6 * zoom * (isHovered ? 1.08 : 1)))}px "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(glyph, x, floatY + 0.5);
@@ -1698,17 +1850,23 @@ function drawActorSpeechBubble(
   text: string,
   zoom: number
 ): void {
-  const short = text.length > 10 ? `${text.slice(0, 9)}…` : text;
-  const fs = Math.max(8, Math.round(9.5 * zoom));
+  const short = text.length > 8 ? `${text.slice(0, 7)}…` : text;
+  const fs = Math.min(11, Math.max(8, Math.round(9 * zoom)));
   ctx.save();
   ctx.font = `600 ${fs}px "PingFang SC", "Microsoft YaHei", sans-serif`;
-  const w = ctx.measureText(short).width + 11 * zoom;
-  const h = fs + 7 * zoom;
-  roundRectPath(ctx, x - w / 2, y - h, w, h, h * 0.45);
-  ctx.fillStyle = 'rgba(255, 253, 248, 0.96)';
+  const w = ctx.measureText(short).width + Math.min(10, 9 * zoom);
+  const h = fs + Math.min(6, 5 * zoom);
+  ctx.shadowColor = 'rgba(43, 38, 32, 0.12)';
+  ctx.shadowBlur = 3;
+  ctx.shadowOffsetY = 1;
+  roundRectPath(ctx, x - w / 2, y - h, w, h, h * 0.48);
+  ctx.fillStyle = 'rgba(255, 253, 248, 0.88)';
   ctx.fill();
+  ctx.shadowColor = 'transparent';
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetY = 0;
   ctx.strokeStyle = '#C28A52';
-  ctx.lineWidth = Math.max(0.8, 1.2 * zoom);
+  ctx.lineWidth = Math.max(0.7, 0.95 * zoom);
   ctx.stroke();
 
   ctx.fillStyle = '#2B2620';

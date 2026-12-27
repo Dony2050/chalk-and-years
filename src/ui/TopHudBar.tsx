@@ -35,7 +35,7 @@ interface TopHudBarProps {
   onToggleAutoManage: () => void;
   onOpenSave: () => void;
   onOpenSettings: () => void;
-  onOpenTutorial: () => void;
+  onOpenPlaybook: () => void;
   onToggleMute: () => void;
 }
 
@@ -92,7 +92,7 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
   onToggleAutoManage,
   onOpenSave,
   onOpenSettings,
-  onOpenTutorial,
+  onOpenPlaybook,
   onToggleMute,
 }) => {
   const { clock, player, career, meta } = world;
@@ -267,10 +267,10 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
           </button>
           <button
             type="button"
-            onClick={onOpenTutorial}
+            onClick={onOpenPlaybook}
             className="cursor-pointer rounded-lg border border-[#DFD1B8] bg-[#FFFDF8] p-1.5 text-[#5C4E3E] transition hover:bg-[#F1E8D8] hover:text-[#1E4D3B]"
-            title="查看引导"
-            aria-label="查看引导"
+            title="一页上手手册"
+            aria-label="一页上手手册"
           >
             <HelpCircle className="h-4 w-4" />
           </button>

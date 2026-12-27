@@ -195,7 +195,7 @@ export class ParticleAndFX {
 
   public pushFloatingText(scene: SceneId, tileX: number, tileY: number, text: string, color = '#1E4D3B'): void {
     // 防止同格短时间内重复飘字完全叠在一起：相同文本直接刷新寿命，不同文本纵向错层
-    let offsetZ = 56;
+    let offsetZ = 50;
     for (let i = this.texts.length - 1; i >= 0; i--) {
       const existing = this.texts[i];
       if (!existing || existing.scene !== scene) continue;
@@ -204,7 +204,7 @@ export class ParticleAndFX {
           existing.life = 0;
           return;
         }
-        offsetZ = Math.max(offsetZ, existing.z + 22);
+        offsetZ = Math.max(offsetZ, existing.z + 17);
       }
     }
     this.texts.push({
@@ -215,7 +215,7 @@ export class ParticleAndFX {
       text,
       color,
       life: 0,
-      maxLife: 1.55,
+      maxLife: 1.35,
     });
     if (this.texts.length > 36) {
       this.texts.splice(0, this.texts.length - 36);
@@ -410,35 +410,41 @@ export class ParticleAndFX {
     }
     ctx.restore();
 
-    // 2. 浮动反馈文字（温暖白底胶囊徽章，清晰可读）
+    // 2. 浮动反馈文字（精致小巧半透白底胶囊徽章，不遮挡黑板与课桌）
     ctx.save();
     for (const ft of this.texts) {
       if (ft.scene !== scene) continue;
       const progress = ft.life / ft.maxLife;
       const alpha = progress < 0.7 ? 1 : Math.max(0, (1 - progress) / 0.3);
-      const scale = progress < 0.14 ? 0.75 + (progress / 0.14) * 0.32 : 1.0;
+      const scale = progress < 0.14 ? 0.78 + (progress / 0.14) * 0.25 : 1.0;
       const pt = gridToScreen(ft.gx, ft.gy, originX, originY, zoom, ft.z);
-      const fontSize = Math.max(10, Math.round(12.5 * zoom * scale));
+      const fontSize = Math.min(13, Math.max(9.5, Math.round(10.2 * zoom * scale)));
 
       ctx.globalAlpha = alpha;
       ctx.font = `700 ${fontSize}px "PingFang SC", "Microsoft YaHei", sans-serif`;
       const metrics = ctx.measureText(ft.text);
-      const padX = 7 * zoom;
-      const padY = 3.5 * zoom;
-      const bw = metrics.width + padX * 2;
-      const bh = fontSize + padY * 2;
+      const padX = Math.min(8, 6 * zoom);
+      const padY = Math.min(3.5, 2.5 * zoom);
+      const bw = Math.min(148, metrics.width + padX * 2);
+      const bh = Math.min(22, fontSize + padY * 2);
 
+      ctx.shadowColor = 'rgba(43, 38, 32, 0.14)';
+      ctx.shadowBlur = 4;
+      ctx.shadowOffsetY = 1.5;
       roundRectPath(ctx, pt.x - bw / 2, pt.y - bh / 2, bw, bh, bh / 2);
-      ctx.fillStyle = 'rgba(255, 253, 248, 0.94)';
+      ctx.fillStyle = 'rgba(255, 253, 248, 0.92)';
       ctx.fill();
+      ctx.shadowColor = 'transparent';
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetY = 0;
       ctx.strokeStyle = ft.color;
-      ctx.lineWidth = Math.max(1, 1.35 * zoom);
+      ctx.lineWidth = Math.max(0.8, 1.05 * zoom);
       ctx.stroke();
 
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = ft.color;
-      ctx.fillText(ft.text, pt.x, pt.y + 0.5);
+      ctx.fillText(ft.text, pt.x, pt.y + 0.5, bw - padX * 1.4);
     }
     ctx.restore();
   }

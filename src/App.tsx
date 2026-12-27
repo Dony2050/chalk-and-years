@@ -16,6 +16,7 @@ import { TitleScreen } from '@/ui/TitleScreen';
 import { CharacterCreator } from '@/ui/CharacterCreator';
 import { TopHudBar } from '@/ui/TopHudBar';
 import { CampusViewport } from '@/ui/CampusViewport';
+import { PhaseGuideStrip } from '@/ui/components/PhaseGuideStrip';
 import { SchedulePanel } from '@/ui/panels/SchedulePanel';
 import { ClassRosterPanel } from '@/ui/panels/ClassRosterPanel';
 import { WeChatPhonePanel } from '@/ui/panels/WeChatPhonePanel';
@@ -28,6 +29,7 @@ import { CardDuelModal } from '@/ui/modals/CardDuelModal';
 import { ExamReportModal } from '@/ui/modals/ExamReportModal';
 import { SaveLoadModal } from '@/ui/modals/SaveLoadModal';
 import { SettingsModal } from '@/ui/modals/SettingsModal';
+import { QuickPlaybookModal } from '@/ui/modals/QuickPlaybookModal';
 import { EndingMemoirModal } from '@/ui/modals/EndingMemoirModal';
 import { GuidedTour } from '@/ui/tutorial/GuidedTour';
 
@@ -89,6 +91,7 @@ export default function App() {
   }, [initApp]);
 
   const hasAutoSave = saveSlots.some((s) => s.slotId === 'auto');
+  const promoCheck = screen === 'playing' && world ? getPromotionCheck() : null;
 
   const ownedCardLevels: Record<string, 1 | 2 | 3> = {};
   if (world) {
@@ -130,23 +133,30 @@ export default function App() {
             }
             onOpenSave={() => setModal('save')}
             onOpenSettings={() => setModal('settings')}
-            onOpenTutorial={() => dispatch({ type: 'ADVANCE_TUTORIAL', step: 0, done: false })}
+            onOpenPlaybook={() => setModal('playbook')}
             onToggleMute={toggleMute}
           />
 
           {/* Desktop 68/32 split viewport */}
           <main className="flex min-h-0 flex-1 gap-2.5 overflow-hidden p-2.5">
-            <CampusViewport
-              world={world}
-              buildModeDefId={buildModeDefId}
-              selectedStudentGuid={selectedStudentGuid}
-              placeableObjects={getPlaceableObjects(world.activeScene)}
-              onSetBuildMode={setBuildModeDefId}
-              onSelectStudent={setSelectedStudentGuid}
-              onOpenClassTab={() => setActiveTab('class')}
-              onOpenPrincipalTab={() => setActiveTab('principal')}
-              onDispatch={dispatch}
-            />
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
+              <PhaseGuideStrip
+                world={world}
+                promoCheck={promoCheck}
+                onJumpTab={setActiveTab}
+              />
+              <CampusViewport
+                world={world}
+                buildModeDefId={buildModeDefId}
+                selectedStudentGuid={selectedStudentGuid}
+                placeableObjects={getPlaceableObjects(world.activeScene)}
+                onSetBuildMode={setBuildModeDefId}
+                onSelectStudent={setSelectedStudentGuid}
+                onOpenClassTab={() => setActiveTab('class')}
+                onOpenPrincipalTab={() => setActiveTab('principal')}
+                onDispatch={dispatch}
+              />
+            </div>
 
             {/* Right Tabbed Drawer (~32%) */}
             <aside className="paper-surface flex min-h-0 w-[380px] shrink-0 flex-col overflow-hidden rounded-2xl border border-[#DFD1B8] shadow-sm xl:w-[420px]">
@@ -188,7 +198,11 @@ export default function App() {
               {/* Active Panel Body */}
               <div className="min-h-0 flex-1 overflow-y-auto">
                 {activeTab === 'schedule' && (
-                  <SchedulePanel world={world} onDispatch={dispatch} />
+                  <SchedulePanel
+                    world={world}
+                    onDispatch={dispatch}
+                    onSelectStudent={setSelectedStudentGuid}
+                  />
                 )}
                 {activeTab === 'class' && (
                   <ClassRosterPanel
@@ -204,7 +218,7 @@ export default function App() {
                 {activeTab === 'career' && (
                   <CareerTransferPanel
                     world={world}
-                    promoCheck={getPromotionCheck()}
+                    promoCheck={promoCheck}
                     transferOptions={getTransferOptions()}
                     onDispatch={dispatch}
                   />
@@ -304,8 +318,11 @@ export default function App() {
           <GuidedTour
             completed={world.meta.tutorialCompleted}
             step={world.meta.tutorialStep}
+            phase={world.clock.phase}
+            apUsed={world.schedule.apUsed}
             onAdvance={(step) => dispatch({ type: 'ADVANCE_TUTORIAL', step })}
             onFinish={() => dispatch({ type: 'ADVANCE_TUTORIAL', done: true })}
+            onAutoFill={() => dispatch({ type: 'AUTO_FILL_SCHEDULE' })}
           />
         </div>
       )}
@@ -340,9 +357,18 @@ export default function App() {
         onReturnToTitle={returnToTitle}
       />
 
+      <QuickPlaybookModal
+        open={modal === 'playbook'}
+        onClose={() => setModal(null)}
+        onRestartTour={() => {
+          setModal(null);
+          dispatch({ type: 'ADVANCE_TUTORIAL', step: 0, done: false });
+        }}
+      />
+
       {/* Toasts Queue */}
       {toasts.length > 0 && (
-        <div className="pointer-events-none fixed top-16 left-1/2 z-[60] flex -translate-x-1/2 flex-col items-center gap-2">
+        <div className="pointer-events-none fixed bottom-10 left-1/2 z-[60] flex -translate-x-1/2 flex-col items-center gap-2">
           {toasts.map((t) => {
             const cls =
               t.tone === 'success'

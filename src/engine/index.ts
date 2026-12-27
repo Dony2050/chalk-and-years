@@ -66,6 +66,10 @@ export {
   recalcApUsed,
   updateAllocation,
   autoFillSchedule,
+  clearSchedule,
+  copyLastSchedule,
+  applySchedulePreset,
+  getActiveScheduleSpecials,
   executeSchedule,
 } from './systems/ScheduleSystem';
 export {
@@ -92,6 +96,7 @@ export {
   applyScheduleToClass,
   tickLiveClass,
   useClassroomSkill,
+  interveneStudent,
   clickStudent,
   conductExam,
 } from './systems/ClassSystem';

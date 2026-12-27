@@ -5,6 +5,11 @@ import type {
   HousingDef,
   SubjectId,
   ScheduleActivityId,
+  ScheduleActivityCategory,
+  ScheduleEffectBadge,
+  ScheduleSpecialDef,
+  SchedulePresetDef,
+  CardDuelType,
   ClassroomSkillId,
 } from '../engine/types';
 
@@ -27,12 +32,17 @@ export interface ScheduleActivityDef {
   isTeaching: boolean;
   isHoliday: boolean;
   accentColor: string;
+  category?: ScheduleActivityCategory;
+  effectBadges?: ScheduleEffectBadge[];
+  badgeText?: string;
+  triggersDuel?: CardDuelType;
 }
 
 export interface ClassroomSkillDef {
   id: ClassroomSkillId;
   label: string;
   desc: string;
+  shortEffect: string;
   cooldownSec: number;
   energyCost: number;
   healthCost: number;
@@ -543,6 +553,14 @@ export const SCHEDULE_ACTIVITIES: ScheduleActivityDef[] = [
     isTeaching: true,
     isHoliday: true,
     accentColor: '#1E4D3B',
+    category: 'teaching',
+    effectBadges: [
+      { label: '教学+12', tone: 'good' },
+      { label: '学科+9', tone: 'good' },
+      { label: '掌握↑', tone: 'good' },
+      { label: '精力-8', tone: 'cost' },
+      { label: '压力+3', tone: 'warn' },
+    ],
   },
   {
     id: 'grade_homework',
@@ -553,6 +571,14 @@ export const SCHEDULE_ACTIVITIES: ScheduleActivityDef[] = [
     isTeaching: true,
     isHoliday: false,
     accentColor: '#B84A39',
+    category: 'teaching',
+    effectBadges: [
+      { label: '学科+8', tone: 'good' },
+      { label: '管理+6', tone: 'good' },
+      { label: '掌握+2.8', tone: 'good' },
+      { label: '精力-9', tone: 'cost' },
+      { label: '压力+5', tone: 'warn' },
+    ],
   },
   {
     id: 'student_talk',
@@ -563,6 +589,13 @@ export const SCHEDULE_ACTIVITIES: ScheduleActivityDef[] = [
     isTeaching: true,
     isHoliday: false,
     accentColor: '#D67A45',
+    category: 'teaching',
+    effectBadges: [
+      { label: '沟通+11', tone: 'good' },
+      { label: '信任+10', tone: 'good' },
+      { label: '学生压力-9', tone: 'good' },
+      { label: '精力-7', tone: 'cost' },
+    ],
   },
   {
     id: 'home_visit',
@@ -573,6 +606,14 @@ export const SCHEDULE_ACTIVITIES: ScheduleActivityDef[] = [
     isTeaching: true,
     isHoliday: true,
     accentColor: '#8B5E3C',
+    category: 'teaching',
+    effectBadges: [
+      { label: '沟通+15', tone: 'good' },
+      { label: '信任+8', tone: 'good' },
+      { label: '声望+2', tone: 'good' },
+      { label: '精力-10', tone: 'cost' },
+      { label: '压力+4', tone: 'warn' },
+    ],
   },
   {
     id: 'research_paper',
@@ -583,6 +624,14 @@ export const SCHEDULE_ACTIVITIES: ScheduleActivityDef[] = [
     isTeaching: true,
     isHoliday: true,
     accentColor: '#2B5B84',
+    category: 'research',
+    effectBadges: [
+      { label: '教研+18', tone: 'good' },
+      { label: '学科+6', tone: 'good' },
+      { label: '概率发论文', tone: 'special' },
+      { label: '精力-10', tone: 'cost' },
+      { label: '压力+6', tone: 'warn' },
+    ],
   },
   {
     id: 'admin_work',
@@ -593,6 +642,13 @@ export const SCHEDULE_ACTIVITIES: ScheduleActivityDef[] = [
     isTeaching: true,
     isHoliday: false,
     accentColor: '#6C584C',
+    category: 'research',
+    effectBadges: [
+      { label: '领导+16', tone: 'good' },
+      { label: '声望+2', tone: 'good' },
+      { label: '精力-9', tone: 'cost' },
+      { label: '压力+6', tone: 'warn' },
+    ],
   },
   {
     id: 'self_study',
@@ -603,6 +659,14 @@ export const SCHEDULE_ACTIVITIES: ScheduleActivityDef[] = [
     isTeaching: true,
     isHoliday: true,
     accentColor: '#5E4B8B',
+    category: 'research',
+    effectBadges: [
+      { label: '学科+12', tone: 'good' },
+      { label: '教研+10', tone: 'good' },
+      { label: '教学+8', tone: 'good' },
+      { label: '精力-8', tone: 'cost' },
+      { label: '压力+4', tone: 'warn' },
+    ],
   },
   {
     id: 'rest_voice',
@@ -613,6 +677,13 @@ export const SCHEDULE_ACTIVITIES: ScheduleActivityDef[] = [
     isTeaching: true,
     isHoliday: true,
     accentColor: '#4D8B55',
+    category: 'wellness',
+    effectBadges: [
+      { label: '精力+18', tone: 'good' },
+      { label: '嗓音+16', tone: 'good' },
+      { label: '压力-12', tone: 'good' },
+      { label: '心情+7', tone: 'good' },
+    ],
   },
   {
     id: 'family_time',
@@ -623,6 +694,13 @@ export const SCHEDULE_ACTIVITIES: ScheduleActivityDef[] = [
     isTeaching: true,
     isHoliday: true,
     accentColor: '#D64545',
+    category: 'wellness',
+    effectBadges: [
+      { label: '心情+14', tone: 'good' },
+      { label: '压力-14', tone: 'good' },
+      { label: '社交+14', tone: 'good' },
+      { label: '羁绊↑', tone: 'good' },
+    ],
   },
   {
     id: 'exercise',
@@ -633,6 +711,13 @@ export const SCHEDULE_ACTIVITIES: ScheduleActivityDef[] = [
     isTeaching: true,
     isHoliday: true,
     accentColor: '#3C8D6B',
+    category: 'wellness',
+    effectBadges: [
+      { label: '健康+12', tone: 'good' },
+      { label: '心情+10', tone: 'good' },
+      { label: '压力-10', tone: 'good' },
+      { label: '精力+4', tone: 'good' },
+    ],
   },
   {
     id: 'side_hustle',
@@ -643,6 +728,13 @@ export const SCHEDULE_ACTIVITIES: ScheduleActivityDef[] = [
     isTeaching: false,
     isHoliday: true,
     accentColor: '#C28A52',
+    category: 'research',
+    effectBadges: [
+      { label: '创收¥1.8k+', tone: 'special' },
+      { label: '教研+5', tone: 'good' },
+      { label: '精力-9', tone: 'cost' },
+      { label: '压力+5', tone: 'warn' },
+    ],
   },
   {
     id: 'travel_vacation',
@@ -653,6 +745,253 @@ export const SCHEDULE_ACTIVITIES: ScheduleActivityDef[] = [
     isTeaching: false,
     isHoliday: true,
     accentColor: '#2F8F9D',
+    category: 'wellness',
+    effectBadges: [
+      { label: '精力+28', tone: 'good' },
+      { label: '压力-28', tone: 'good' },
+      { label: '心情+22', tone: 'good' },
+      { label: '¥2200', tone: 'cost' },
+    ],
+  },
+];
+
+export const DYNAMIC_SCHEDULE_SPECIALS: ScheduleSpecialDef[] = [
+  {
+    id: 'sp_new_home_visit',
+    label: '新生摸底家访',
+    desc: '开学初叩开新班学生家门，记下每个孩子的作息、性格与家庭期待。',
+    apCost: 1,
+    icon: 'home',
+    accentColor: '#B87333',
+    badgeText: '本期限定',
+    termIndices: [0, 5],
+    effectBadges: [
+      { label: '沟通+14', tone: 'good' },
+      { label: '信任+12', tone: 'good' },
+      { label: '声望+3', tone: 'good' },
+      { label: '精力-8', tone: 'cost' },
+    ],
+  },
+  {
+    id: 'sp_class_rules',
+    label: '定班规选班委',
+    desc: '全班共议班级公约并竞选班委骨干，把新学期课堂秩序一次立稳。',
+    apCost: 1,
+    icon: 'shield',
+    accentColor: '#2B5B84',
+    badgeText: '本期限定',
+    termIndices: [0, 5],
+    effectBadges: [
+      { label: '管理+14', tone: 'good' },
+      { label: '专注+9', tone: 'good' },
+      { label: '学生减压', tone: 'good' },
+      { label: '精力-7', tone: 'cost' },
+    ],
+  },
+  {
+    id: 'sp_midterm_review',
+    label: '期中专题串讲',
+    desc: '梳理前半学期高频错题与知识脉络，帮孩子把零散考点串成一张网。',
+    apCost: 1,
+    icon: 'book-open',
+    accentColor: '#1E4D3B',
+    badgeText: '本期限定',
+    termIndices: [1, 6],
+    effectBadges: [
+      { label: '掌握+3.8', tone: 'good' },
+      { label: '教学+12', tone: 'good' },
+      { label: '学科+10', tone: 'good' },
+      { label: '精力-9', tone: 'cost' },
+    ],
+  },
+  {
+    id: 'sp_decompress_meeting',
+    label: '考前减压班会',
+    desc: '关掉倒计时投影，用笑声和复盘信帮紧张到失眠的孩子卸下心理包袱。',
+    apCost: 1,
+    icon: 'sparkles',
+    accentColor: '#4D8B55',
+    badgeText: '本期限定',
+    termIndices: [1, 6],
+    effectBadges: [
+      { label: '学生压力-12', tone: 'good' },
+      { label: '自信+8', tone: 'good' },
+      { label: '沟通+9', tone: 'good' },
+      { label: '精力-6', tone: 'cost' },
+    ],
+  },
+  {
+    id: 'sp_open_class_prep',
+    label: '备战公开课/赛课',
+    desc: '反复磨课打磨板书与提问链条，本期结算直接迎战「公开课策略对决」！',
+    apCost: 2,
+    icon: 'trophy',
+    accentColor: '#C28A52',
+    badgeText: '触发对决',
+    termIndices: [2, 7],
+    triggersDuel: 'open_class',
+    effectBadges: [
+      { label: '触发公开课对决', tone: 'special' },
+      { label: '教学+22', tone: 'good' },
+      { label: '声望+6', tone: 'good' },
+      { label: '精力-14', tone: 'cost' },
+    ],
+  },
+  {
+    id: 'sp_cross_school_observe',
+    label: '跨校听评课观摩',
+    desc: '带着笔记本走进名校课堂，偷师一招鲜活导入与巧妙留白。',
+    apCost: 1,
+    icon: 'eye',
+    accentColor: '#3B6E5C',
+    badgeText: '本期限定',
+    termIndices: [2, 7],
+    effectBadges: [
+      { label: '教学+13', tone: 'good' },
+      { label: '教研+11', tone: 'good' },
+      { label: '声望+3', tone: 'good' },
+      { label: '精力-6', tone: 'cost' },
+    ],
+  },
+  {
+    id: 'sp_final_sprint',
+    label: '期末压轴密卷冲刺',
+    desc: '精编押题清单与分层过关卷，期末考前把班级成绩天花板再往上顶一格。',
+    apCost: 2,
+    icon: 'zap',
+    accentColor: '#B84A39',
+    badgeText: '本期限定',
+    termIndices: [3, 8],
+    effectBadges: [
+      { label: '掌握+5.5', tone: 'good' },
+      { label: '学科+14', tone: 'good' },
+      { label: '精力-14', tone: 'cost' },
+      { label: '学生压力+4', tone: 'warn' },
+    ],
+  },
+  {
+    id: 'sp_warm_comments',
+    label: '手写期末暖心评语',
+    desc: '在灯下一笔一划写下每个人独一无二的闪光点，家校温情直达心底。',
+    apCost: 1,
+    icon: 'heart',
+    accentColor: '#D64545',
+    badgeText: '本期限定',
+    termIndices: [3, 8],
+    effectBadges: [
+      { label: '信任+13', tone: 'good' },
+      { label: '尊敬+10', tone: 'good' },
+      { label: '声望+4', tone: 'good' },
+      { label: '精力-7', tone: 'cost' },
+    ],
+  },
+  {
+    id: 'sp_holiday_workshop',
+    label: '寒暑期名师研修营',
+    desc: '趁长假赴省城封闭研修，与特级教师同研课改并淬炼教学卡牌熟练度。',
+    apCost: 2,
+    icon: 'award',
+    accentColor: '#5E4B8B',
+    badgeText: '假期限定',
+    termIndices: [4, 9],
+    isHoliday: true,
+    effectBadges: [
+      { label: '教学+18', tone: 'good' },
+      { label: '教研+18', tone: 'good' },
+      { label: '声望+6', tone: 'good' },
+      { label: '精力-10', tone: 'cost' },
+    ],
+  },
+  {
+    id: 'sp_title_materials',
+    label: '整理职称答辩材料',
+    desc: '汇编荣誉证书、课例光盘与教研成果，让职称评委一眼看到你的厚实积淀。',
+    apCost: 2,
+    icon: 'briefcase',
+    accentColor: '#8B5E3C',
+    badgeText: '条件限定',
+    condition: 'title_ready',
+    effectBadges: [
+      { label: '教研+16', tone: 'good' },
+      { label: '领导+10', tone: 'good' },
+      { label: '冷却-1', tone: 'special' },
+      { label: '精力-12', tone: 'cost' },
+    ],
+  },
+  {
+    id: 'sp_admin_meeting',
+    label: '主持校务教研会',
+    desc: '统筹全校德育与教学节奏，凝聚同事士气并打磨行政领导格局。',
+    apCost: 1,
+    icon: 'briefcase',
+    accentColor: '#6C584C',
+    badgeText: '条件限定',
+    condition: 'admin_role',
+    effectBadges: [
+      { label: '领导+18', tone: 'good' },
+      { label: '士气+4', tone: 'good' },
+      { label: '声望+4', tone: 'good' },
+      { label: '精力-8', tone: 'cost' },
+    ],
+  },
+  {
+    id: 'sp_rural_home_teaching',
+    label: '山区送教上门',
+    desc: '背着书包翻过几道山梁，把黑板和温度送到行动不便的留守孩子家门口。',
+    apCost: 1,
+    icon: 'compass',
+    accentColor: '#3C8D6B',
+    badgeText: '条件限定',
+    condition: 'rural_school',
+    effectBadges: [
+      { label: '师德+3', tone: 'special' },
+      { label: '沟通+15', tone: 'good' },
+      { label: '信任+12', tone: 'good' },
+      { label: '精力-9', tone: 'cost' },
+    ],
+  },
+  {
+    id: 'sp_deep_voice_care',
+    label: '深度休养护嗓',
+    desc: '精力或嗓音已拉响黄灯！立刻安排雾化理疗与静音长眠，避免课堂失声。',
+    apCost: 1,
+    icon: 'coffee',
+    accentColor: '#2F8F9D',
+    badgeText: '护嗓推荐',
+    condition: 'low_energy',
+    effectBadges: [
+      { label: '嗓音+26', tone: 'good' },
+      { label: '精力+24', tone: 'good' },
+      { label: '压力-16', tone: 'good' },
+      { label: '心情+10', tone: 'good' },
+    ],
+  },
+];
+
+export const SCHEDULE_PRESETS: SchedulePresetDef[] = [
+  {
+    id: 'sprint',
+    label: '提分冲刺',
+    shortDesc: '主抓考点与作业，配合期末/期中限定',
+    accentColor: '#B84A39',
+  },
+  {
+    id: 'research',
+    label: '教研晋升',
+    shortDesc: '聚焦论文、公开课赛课与职称材料',
+    accentColor: '#2B5B84',
+  },
+  {
+    id: 'recovery',
+    label: '护嗓回血',
+    shortDesc: '优先恢复精力嗓音与降低师生压力',
+    accentColor: '#4D8B55',
+  },
+  {
+    id: 'balanced',
+    label: '均衡推荐',
+    shortDesc: '兼顾本期限定、教学提升与身心节律',
+    accentColor: '#1E4D3B',
   },
 ];
 
@@ -661,6 +1000,7 @@ export const CLASSROOM_SKILLS: ClassroomSkillDef[] = [
     id: 'patrol',
     label: '巡堂走动',
     desc: '悄然走到走神区域轻敲桌面，无声稳住纪律并降低摸鱼概率。',
+    shortEffect: '整顿纪律 · 唤醒分心',
     cooldownSec: 4,
     energyCost: 4,
     healthCost: 0,
@@ -671,6 +1011,7 @@ export const CLASSROOM_SKILLS: ClassroomSkillDef[] = [
     id: 'cold_call',
     label: '精准提问',
     desc: '点名犯困或卡壳学生上台拆题，拉高专注度与知识掌握度。',
+    shortEffect: '点名提问 · 专注+16',
     cooldownSec: 6,
     energyCost: 6,
     healthCost: 2,
@@ -681,6 +1022,7 @@ export const CLASSROOM_SKILLS: ClassroomSkillDef[] = [
     id: 'chalk_explain',
     label: '板书拆解',
     desc: '在黑板画下清晰思维导图，大幅提升全班听懂率，略耗嗓音。',
+    shortEffect: '拆解难点 · 听懂↑',
     cooldownSec: 8,
     energyCost: 8,
     healthCost: 5,
@@ -691,6 +1033,7 @@ export const CLASSROOM_SKILLS: ClassroomSkillDef[] = [
     id: 'fun_expand',
     label: '趣味拓展',
     desc: '用生活趣事或小实验破除午后困意，点亮学生灵感并减压。',
+    shortEffect: '提神解压 · 点亮灵感',
     cooldownSec: 10,
     energyCost: 7,
     healthCost: 3,
@@ -701,6 +1044,7 @@ export const CLASSROOM_SKILLS: ClassroomSkillDef[] = [
     id: 'schedule_talk',
     label: '课间约谈',
     desc: '轻拍迷茫或焦虑学生的肩膀约定下课单聊，显著提升信赖与自信。',
+    shortEffect: '课后谈心 · 压力-9',
     cooldownSec: 7,
     energyCost: 5,
     healthCost: 1,

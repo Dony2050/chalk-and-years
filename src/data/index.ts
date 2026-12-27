@@ -14,6 +14,7 @@ import type {
   SchoolDef,
   SubjectId,
   ScheduleActivityId,
+  ScheduleSpecialDef,
   ClassroomSkillId,
 } from '../engine/types';
 
@@ -25,6 +26,8 @@ import {
   CAREER_TRACKS,
   HOUSING_TIERS,
   SCHEDULE_ACTIVITIES,
+  DYNAMIC_SCHEDULE_SPECIALS,
+  SCHEDULE_PRESETS,
   CLASSROOM_SKILLS,
   type SubjectDef,
   type ScheduleActivityDef,
@@ -66,6 +69,8 @@ export {
   CAREER_TRACKS,
   HOUSING_TIERS,
   SCHEDULE_ACTIVITIES,
+  DYNAMIC_SCHEDULE_SPECIALS,
+  SCHEDULE_PRESETS,
   CLASSROOM_SKILLS,
   SMART_OBJECTS,
   TEACHING_CARDS,
@@ -155,8 +160,31 @@ export function getSubject(id: SubjectId): SubjectDef {
   return SUBJECTS.find((s) => s.id === id) ?? SUBJECTS[0]!;
 }
 
+export function getScheduleSpecial(id: ScheduleActivityId): ScheduleSpecialDef | undefined {
+  return DYNAMIC_SCHEDULE_SPECIALS.find((s) => s.id === id);
+}
+
 export function getScheduleActivity(id: ScheduleActivityId): ScheduleActivityDef {
-  return SCHEDULE_ACTIVITIES.find((a) => a.id === id) ?? SCHEDULE_ACTIVITIES[0]!;
+  const base = SCHEDULE_ACTIVITIES.find((a) => a.id === id);
+  if (base) return base;
+  const sp = DYNAMIC_SCHEDULE_SPECIALS.find((s) => s.id === id);
+  if (sp) {
+    return {
+      id: sp.id,
+      label: sp.label,
+      desc: sp.desc,
+      apCost: sp.apCost,
+      icon: sp.icon,
+      isTeaching: !sp.isHoliday,
+      isHoliday: Boolean(sp.isHoliday || sp.condition === 'low_energy' || sp.condition === 'title_ready'),
+      accentColor: sp.accentColor,
+      category: 'special',
+      effectBadges: sp.effectBadges,
+      badgeText: sp.badgeText,
+      triggersDuel: sp.triggersDuel,
+    };
+  }
+  return SCHEDULE_ACTIVITIES[0]!;
 }
 
 export function getClassroomSkill(id: ClassroomSkillId): ClassroomSkillDef {

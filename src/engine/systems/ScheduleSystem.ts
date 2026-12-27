@@ -1,13 +1,22 @@
-import { SCHEDULE_ACTIVITIES, getScheduleActivity } from '../../data';
+import {
+  DYNAMIC_SCHEDULE_SPECIALS,
+  SCHEDULE_ACTIVITIES,
+  getScheduleActivity,
+  getScheduleSpecial,
+} from '../../data';
 import type { EmitFn } from '../core/EventBus';
 import { isHolidayCycle } from '../core/Clock';
 import type { SeededRNG } from '../core/SeededRNG';
+import { getPromotionEligibility } from './CareerSystem';
 import { computeRoomRating } from './ClassSystem';
 import { addMoodlet, applyMotiveDeltas, finiteClamp } from './MotiveSystem';
 import type {
+  CardDuelType,
   Motives,
   ProfessionalSkills,
   ScheduleActivityId,
+  SchedulePresetId,
+  ScheduleSpecialDef,
   WorldState,
 } from '../types';
 
@@ -16,6 +25,58 @@ export interface ScheduleExecutionResult {
   skillChanges: Partial<ProfessionalSkills>;
   highlights: string[];
   sideIncomeEarned: number;
+  triggerDuel?: CardDuelType;
+}
+
+/**
+ * 获取当前周期与职业状态下激活的动态限定行动（置顶金色角标展示）。
+ */
+export function getActiveScheduleSpecials(state: WorldState): ScheduleSpecialDef[] {
+  const termIndex = state.clock.termIndex;
+  const holiday = isHolidayCycle(termIndex);
+  const elig = getPromotionEligibility(state);
+  const active: ScheduleSpecialDef[] = [];
+
+  for (const sp of DYNAMIC_SCHEDULE_SPECIALS) {
+    let matched = false;
+    if (sp.termIndices && sp.termIndices.includes(termIndex)) {
+      matched = true;
+    }
+    if (sp.isHoliday && holiday) {
+      matched = true;
+    }
+    if (sp.condition === 'title_ready') {
+      matched =
+        elig.nextRank !== null &&
+        (elig.eligible || (elig.missingReasons.length <= 1 && state.career.yearsInCurrentTitle >= 2));
+    } else if (sp.condition === 'admin_role') {
+      matched =
+        state.career.track === 'homeroom_admin' ||
+        state.principal !== null ||
+        state.career.roleLevel >= 2;
+    } else if (sp.condition === 'rural_school') {
+      matched = state.career.schoolTier === 'rural';
+    } else if (sp.condition === 'low_energy') {
+      matched = state.player.motives.energy < 35 || state.player.motives.health < 45;
+    }
+
+    if (matched) {
+      active.push(sp);
+    }
+  }
+  return active;
+}
+
+function isActivityAllowed(state: WorldState, activityId: ScheduleActivityId): boolean {
+  const holiday = isHolidayCycle(state.clock.termIndex);
+  if (SCHEDULE_ACTIVITIES.some((a) => a.id === activityId)) {
+    if (activityId === 'travel_vacation' && !holiday) return false;
+    return true;
+  }
+  if (getScheduleSpecial(activityId)) {
+    return getActiveScheduleSpecials(state).some((sp) => sp.id === activityId);
+  }
+  return false;
 }
 
 /**
@@ -57,9 +118,7 @@ export function updateAllocation(
 ): boolean {
   const def = getScheduleActivity(activityId);
   if (!def) return false;
-  const holiday = isHolidayCycle(state.clock.termIndex);
-
-  if (activityId === 'travel_vacation' && !holiday) {
+  if (!isActivityAllowed(state, activityId)) {
     return false;
   }
 
@@ -81,6 +140,183 @@ export function updateAllocation(
   }
   recalcApUsed(state);
   return true;
+}
+
+export function clearSchedule(state: WorldState): void {
+  state.schedule.allocations = {};
+  state.schedule.apUsed = 0;
+  state.schedule.apBudget = computeApBudget(state);
+}
+
+/**
+ * 沿用上一周期的排班方案（自动过滤当前不可用的限定项并控制 AP 预算）。
+ */
+export function copyLastSchedule(state: WorldState): boolean {
+  const last = state.schedule.lastAllocations;
+  if (!last) return false;
+
+  const budget = computeApBudget(state);
+  const validEntries: Array<{ id: ScheduleActivityId; qty: number; cost: number }> = [];
+  for (const [rawId, rawQty] of Object.entries(last)) {
+    const id = rawId as ScheduleActivityId;
+    const qty = Math.min(4, Math.max(0, Math.trunc(rawQty ?? 0)));
+    if (qty <= 0) continue;
+    if (!isActivityAllowed(state, id)) continue;
+    const def = getScheduleActivity(id);
+    if (!def) continue;
+    validEntries.push({ id, qty, cost: def.apCost || 1 });
+  }
+
+  if (validEntries.length === 0) return false;
+
+  const nextAlloc: Partial<Record<ScheduleActivityId, number>> = {};
+  let used = 0;
+  for (const entry of validEntries) {
+    let added = 0;
+    for (let i = 0; i < entry.qty; i++) {
+      if (used + entry.cost > budget) break;
+      used += entry.cost;
+      added += 1;
+    }
+    if (added > 0) {
+      nextAlloc[entry.id] = added;
+    }
+  }
+
+  if (used === 0) return false;
+  state.schedule.apBudget = budget;
+  state.schedule.allocations = nextAlloc;
+  state.schedule.apUsed = used;
+  return true;
+}
+
+/**
+ * 按策略预设一键生成排班方案（结合当前激活的本期专属限定行动）。
+ */
+export function applySchedulePreset(state: WorldState, presetId: SchedulePresetId): void {
+  clearSchedule(state);
+  const budget = state.schedule.apBudget;
+  const holiday = isHolidayCycle(state.clock.termIndex);
+  const activeIds = new Set(getActiveScheduleSpecials(state).map((sp) => sp.id));
+
+  if (!holiday) {
+    switch (presetId) {
+      case 'sprint':
+        state.schedule.stance = 'drill';
+        state.schedule.homework = 'moderate';
+        break;
+      case 'research':
+        state.schedule.stance = 'inspire';
+        state.schedule.homework = 'moderate';
+        break;
+      case 'recovery':
+        state.schedule.stance = 'gentle';
+        state.schedule.homework = 'light';
+        break;
+      case 'balanced':
+        state.schedule.stance = 'inspire';
+        state.schedule.homework = 'moderate';
+        break;
+    }
+  }
+
+  const queue: ScheduleActivityId[] = [];
+  if (holiday) {
+    switch (presetId) {
+      case 'sprint':
+        queue.push('sp_holiday_workshop', 'self_study', 'prep_lesson', 'research_paper', 'rest_voice');
+        break;
+      case 'research':
+        queue.push('sp_holiday_workshop', 'sp_title_materials', 'research_paper', 'self_study', 'side_hustle', 'rest_voice');
+        break;
+      case 'recovery':
+        queue.push('sp_deep_voice_care', 'travel_vacation', 'rest_voice', 'family_time', 'exercise', 'rest_voice');
+        break;
+      case 'balanced':
+        queue.push('sp_holiday_workshop', 'travel_vacation', 'rest_voice', 'family_time', 'prep_lesson', 'self_study');
+        break;
+    }
+  } else {
+    switch (presetId) {
+      case 'sprint':
+        queue.push(
+          'sp_final_sprint',
+          'sp_midterm_review',
+          'sp_open_class_prep',
+          'sp_class_rules',
+          'prep_lesson',
+          'grade_homework',
+          'prep_lesson',
+          'grade_homework',
+          'student_talk',
+        );
+        break;
+      case 'research':
+        queue.push(
+          'sp_title_materials',
+          'sp_open_class_prep',
+          'sp_cross_school_observe',
+          'sp_admin_meeting',
+          'research_paper',
+          'self_study',
+          'prep_lesson',
+          'admin_work',
+        );
+        break;
+      case 'recovery':
+        queue.push(
+          'sp_deep_voice_care',
+          'sp_decompress_meeting',
+          'sp_warm_comments',
+          'rest_voice',
+          'family_time',
+          'exercise',
+          'rest_voice',
+          'student_talk',
+        );
+        break;
+      case 'balanced':
+        queue.push(
+          'sp_new_home_visit',
+          'sp_class_rules',
+          'sp_midterm_review',
+          'sp_decompress_meeting',
+          'sp_cross_school_observe',
+          'sp_warm_comments',
+          'sp_rural_home_teaching',
+          'prep_lesson',
+          'student_talk',
+          'research_paper',
+          'rest_voice',
+          'grade_homework',
+          'family_time',
+        );
+        break;
+    }
+  }
+
+  for (const id of queue) {
+    if (recalcApUsed(state) >= budget) break;
+    if (getScheduleSpecial(id) && !activeIds.has(id)) continue;
+    updateAllocation(state, id, 1);
+  }
+
+  const fallbackOrder = SCHEDULE_ACTIVITIES.filter((a) =>
+    holiday ? a.id !== 'grade_homework' : a.id !== 'travel_vacation',
+  ).map((a) => a.id);
+
+  let safety = 0;
+  while (recalcApUsed(state) < budget && safety < 20) {
+    safety++;
+    let placed = false;
+    for (const id of fallbackOrder) {
+      if (updateAllocation(state, id, 1)) {
+        placed = true;
+        break;
+      }
+    }
+    if (!placed) break;
+  }
 }
 
 /**
@@ -187,6 +423,7 @@ export function executeSchedule(
   const skillChanges: Partial<ProfessionalSkills> = {};
   const highlights: string[] = [];
   let sideIncomeEarned = 0;
+  let triggerDuel: CardDuelType | undefined;
 
   const homeRating = computeRoomRating(state, 'home');
   const officeRating = computeRoomRating(state, 'office');
@@ -378,9 +615,183 @@ export function executeSchedule(
           }
           break;
         }
+        // --- v2.0 本期专属动态限定行动 ---
+        case 'sp_new_home_visit': {
+          addSkill(state, 'communication', 14, skillChanges);
+          mergeMotive(motiveChanges, applyMotiveDeltas(state, { energy: -8, health: -2, social: 6, stress: 2 }));
+          state.player.reputation = Math.round(state.player.reputation + 3);
+          for (const st of students) {
+            st.trust = finiteClamp(st.trust + 12, 0, 100, st.trust);
+            st.respect = finiteClamp(st.respect + 8, 0, 100, st.respect);
+          }
+          highlights.push('完成新生摸底家访：摸清全班底细，师生信任大幅提升！');
+          break;
+        }
+        case 'sp_class_rules': {
+          addSkill(state, 'classMgmt', 14, skillChanges);
+          addSkill(state, 'leadership', 6, skillChanges);
+          mergeMotive(motiveChanges, applyMotiveDeltas(state, { energy: -7, stress: 2 }));
+          for (const st of students) {
+            st.focus = finiteClamp(st.focus + 9, 0, 100, st.focus);
+            st.stress = finiteClamp(st.stress - 3, 0, 100, st.stress);
+            st.respect = finiteClamp(st.respect + 5, 0, 100, st.respect);
+          }
+          highlights.push('制定班级公约并选出班委骨干，新学期纪律根基更稳。');
+          break;
+        }
+        case 'sp_midterm_review': {
+          addSkill(state, 'pedagogy', 12 * prepMult, skillChanges);
+          addSkill(state, 'subject', 10 * prepMult, skillChanges);
+          mergeMotive(motiveChanges, applyMotiveDeltas(state, { energy: -9, health: -3, stress: 4 }));
+          for (const st of students) {
+            st.mastery = finiteClamp(st.mastery + 3.8 * prepMult, 0, 100, st.mastery);
+            st.focus = finiteClamp(st.focus + 4, 0, 100, st.focus);
+          }
+          highlights.push('期中专题串讲打通核心考点，全班掌握度显著上涨！');
+          break;
+        }
+        case 'sp_decompress_meeting': {
+          addSkill(state, 'communication', 9, skillChanges);
+          addSkill(state, 'classMgmt', 6, skillChanges);
+          mergeMotive(motiveChanges, applyMotiveDeltas(state, { energy: -6, mood: 6, stress: -5 }));
+          for (const st of students) {
+            st.stress = finiteClamp(st.stress - 12, 0, 100, st.stress);
+            st.confidence = finiteClamp(st.confidence + 8, 0, 100, st.confidence);
+            st.trust = finiteClamp(st.trust + 6, 0, 100, st.trust);
+          }
+          highlights.push('考前减压班会温情满满，全班焦虑值骤降。');
+          break;
+        }
+        case 'sp_open_class_prep': {
+          addSkill(state, 'pedagogy', 22 * prepMult, skillChanges);
+          addSkill(state, 'subject', 12 * prepMult, skillChanges);
+          addSkill(state, 'research', 10, skillChanges);
+          mergeMotive(motiveChanges, applyMotiveDeltas(state, { energy: -14, health: -4, stress: 7 }));
+          state.player.reputation = Math.round(state.player.reputation + 6);
+          triggerDuel = 'open_class';
+          highlights.push('全力备战公开课赛课：已准备就绪，即刻开启公开课策略对决！');
+          emit({ type: 'SFX', sfx: 'fanfare' });
+          break;
+        }
+        case 'sp_cross_school_observe': {
+          addSkill(state, 'pedagogy', 13, skillChanges);
+          addSkill(state, 'research', 11, skillChanges);
+          mergeMotive(motiveChanges, applyMotiveDeltas(state, { energy: -6, social: 5, stress: 1 }));
+          state.player.reputation = Math.round(state.player.reputation + 3);
+          if (state.deck.owned.length > 0) {
+            const card = rng.pick(state.deck.owned);
+            card.masteryXp += 25;
+            if (card.masteryXp >= 100 && card.level < 3) {
+              card.level = (card.level + 1) as 2 | 3;
+              card.masteryXp = 0;
+            }
+          }
+          highlights.push('跨校听评课满载而归，收获新教法灵感与教研积累。');
+          break;
+        }
+        case 'sp_final_sprint': {
+          addSkill(state, 'subject', 14 * prepMult, skillChanges);
+          addSkill(state, 'pedagogy', 12 * prepMult, skillChanges);
+          mergeMotive(motiveChanges, applyMotiveDeltas(state, { energy: -14, health: -4, stress: 8 }));
+          for (const st of students) {
+            st.mastery = finiteClamp(st.mastery + 5.5, 0, 100, st.mastery);
+            st.stress = finiteClamp(st.stress + 4, 0, 100, st.stress);
+          }
+          highlights.push('期末压轴密卷冲刺完成，全班知识掌握度跃升！');
+          break;
+        }
+        case 'sp_warm_comments': {
+          addSkill(state, 'communication', 12, skillChanges);
+          mergeMotive(motiveChanges, applyMotiveDeltas(state, { energy: -7, mood: 8, stress: -4, social: 5 }));
+          state.player.reputation = Math.round(state.player.reputation + 4);
+          for (const st of students) {
+            st.trust = finiteClamp(st.trust + 13, 0, 100, st.trust);
+            st.respect = finiteClamp(st.respect + 10, 0, 100, st.respect);
+            st.confidence = finiteClamp(st.confidence + 8, 0, 100, st.confidence);
+          }
+          highlights.push('手写期末暖心评语感动无数家长，师生羁绊全面升温。');
+          break;
+        }
+        case 'sp_holiday_workshop': {
+          addSkill(state, 'pedagogy', 18, skillChanges);
+          addSkill(state, 'research', 18 * researchBoost, skillChanges);
+          addSkill(state, 'subject', 12, skillChanges);
+          mergeMotive(motiveChanges, applyMotiveDeltas(state, { energy: -10, mood: 5, stress: 3 }));
+          state.player.reputation = Math.round(state.player.reputation + 6);
+          if (state.deck.owned.length > 0) {
+            const card = rng.pick(state.deck.owned);
+            card.masteryXp += 40;
+            if (card.masteryXp >= 100 && card.level < 3) {
+              card.level = (card.level + 1) as 2 | 3;
+              card.masteryXp = 0;
+              highlights.push('名师研修营突破：一张教学卡牌成功升阶！');
+            }
+          }
+          if (rng.chance(0.25)) {
+            state.career.projects += 1;
+            highlights.push('寒暑期名师研修营成果入选校级课题（课题 +1）！');
+          } else {
+            highlights.push('完成寒暑期名师研修营，教学与教研功底双丰收。');
+          }
+          break;
+        }
+        case 'sp_title_materials': {
+          addSkill(state, 'research', 16 * researchBoost, skillChanges);
+          addSkill(state, 'leadership', 10, skillChanges);
+          mergeMotive(motiveChanges, applyMotiveDeltas(state, { energy: -12, stress: 6 }));
+          state.player.reputation = Math.round(state.player.reputation + 5);
+          if (state.career.promotionCooldown > 0) {
+            state.career.promotionCooldown = Math.max(0, state.career.promotionCooldown - 1);
+          }
+          highlights.push('整理完善职称答辩材料，教研履历更加耀眼。');
+          break;
+        }
+        case 'sp_admin_meeting': {
+          addSkill(state, 'leadership', 18, skillChanges);
+          addSkill(state, 'communication', 8, skillChanges);
+          mergeMotive(motiveChanges, applyMotiveDeltas(state, { energy: -8, stress: 5, social: 6 }));
+          state.player.reputation = Math.round(state.player.reputation + 4);
+          if (state.principal) {
+            state.principal.campusMorale = finiteClamp(state.principal.campusMorale + 4, 0, 100, 70);
+            state.principal.schoolRating = finiteClamp(state.principal.schoolRating + 2, 0, 100, 70);
+          }
+          highlights.push('主持校务教研会协调多方节奏，校园凝聚力显著增强。');
+          break;
+        }
+        case 'sp_rural_home_teaching': {
+          addSkill(state, 'communication', 15, skillChanges);
+          mergeMotive(motiveChanges, applyMotiveDeltas(state, { energy: -9, mood: 6, social: 5 }));
+          state.player.ethics = finiteClamp(state.player.ethics + 3, 0, 100, state.player.ethics);
+          state.player.reputation = Math.round(state.player.reputation + 5);
+          state.stats.ruralStudentsHelped += 2;
+          for (const st of students.slice(0, 4)) {
+            st.trust = finiteClamp(st.trust + 12, 0, 100, st.trust);
+            st.mastery = finiteClamp(st.mastery + 2.5, 0, 100, st.mastery);
+          }
+          highlights.push('山区送教上门获全村点赞，师德 +3、声望 +5！');
+          break;
+        }
+        case 'sp_deep_voice_care': {
+          mergeMotive(
+            motiveChanges,
+            applyMotiveDeltas(state, { energy: 24, health: 26 + homeRating.voiceRecovery * 6, mood: 10, stress: -16 }),
+          );
+          addMoodlet(state, {
+            id: 'throat_soothed',
+            label: '深度润喉',
+            description: '系统雾化理疗与充分静养让你迅速恢复授课状态。',
+            kind: 'positive',
+            remainingCycles: 2,
+            deltas: { health: 3 },
+            teachingBonus: 0.06,
+            icon: '🍵',
+          });
+          highlights.push('完成深度休养护嗓，精力与嗓音大幅回血！');
+          break;
+        }
       }
     }
   }
 
-  return { motiveChanges, skillChanges, highlights, sideIncomeEarned };
+  return { motiveChanges, skillChanges, highlights, sideIncomeEarned, triggerDuel };
 }

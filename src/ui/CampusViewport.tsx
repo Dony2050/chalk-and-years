@@ -59,11 +59,19 @@ const SCENE_TABS: Array<{ id: SceneId; label: string; icon: React.ReactNode }> =
 ];
 
 const SKILL_ICONS: Record<ClassroomSkillId, React.ReactNode> = {
-  patrol: <Footprints className="h-3.5 w-3.5" />,
-  cold_call: <Hand className="h-3.5 w-3.5" />,
-  chalk_explain: <PenLine className="h-3.5 w-3.5" />,
-  fun_expand: <Sparkles className="h-3.5 w-3.5" />,
-  schedule_talk: <MessageSquareHeart className="h-3.5 w-3.5" />,
+  patrol: <Footprints className="h-3.5 w-3.5 shrink-0" />,
+  cold_call: <Hand className="h-3.5 w-3.5 shrink-0" />,
+  chalk_explain: <PenLine className="h-3.5 w-3.5 shrink-0" />,
+  fun_expand: <Sparkles className="h-3.5 w-3.5 shrink-0" />,
+  schedule_talk: <MessageSquareHeart className="h-3.5 w-3.5 shrink-0" />,
+};
+
+const SKILL_SHORT_FALLBACK: Record<ClassroomSkillId, string> = {
+  patrol: '整顿纪律 · 纪律+14',
+  cold_call: '唤醒分心 · 专注+12',
+  chalk_explain: '化解卡壳 · 听懂+14',
+  fun_expand: '提神解压 · 全班减压',
+  schedule_talk: '课后谈心 · 信任+12',
 };
 
 export const CampusViewport: React.FC<CampusViewportProps> = ({
@@ -173,10 +181,40 @@ export const CampusViewport: React.FC<CampusViewportProps> = ({
   };
 
   const inBuildMode = buildTrayOpen || buildModeDefId !== null;
-  const { liveClass, clock } = world;
+  const { liveClass, clock, cohort } = world;
+
+  // Smart recommendation metrics for classroom skill tactical cards
+  const distractedCount = cohort.students.filter(
+    (s) => s.liveState === 'sleepy' || s.liveState === 'chatting' || s.liveState === 'phone',
+  ).length;
+  const confusedCount = cohort.students.filter((s) => s.liveState === 'confused').length;
+  const avgStress = cohort.students.length
+    ? cohort.students.reduce((sum, s) => sum + s.stress, 0) / cohort.students.length
+    : 0;
+
+  const patrolOnCd = (liveClass.activeSkillCooldowns.patrol ?? 0) > 0.05;
+  const recommendedSkillTags: Partial<Record<ClassroomSkillId, string>> = {};
+  if (distractedCount >= 1) {
+    if (!patrolOnCd) {
+      recommendedSkillTags.patrol = `推荐·${distractedCount}人分心`;
+    } else {
+      recommendedSkillTags.cold_call = `推荐·${distractedCount}人分心`;
+    }
+  }
+  if (confusedCount >= 1) {
+    recommendedSkillTags.chalk_explain = `推荐·${confusedCount}人卡壳`;
+  }
+  if (liveClass.avgFocus < 72 || avgStress > 55) {
+    recommendedSkillTags.fun_expand = '推荐·提神';
+  }
+
+  const showTopLeftHover =
+    hoverInfo &&
+    hoverInfo.kind !== 'tile' &&
+    !(hoverInfo.kind === 'object' && hoverInfo.hintText);
 
   return (
-    <section className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border-2 border-[#C28A52]/70 bg-[#EDE3D0] shadow-[inset_0_2px_10px_rgba(72,54,34,0.08)]">
+    <section className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border-2 border-[#C28A52]/70 bg-[#EDE3D0] shadow-[inset_0_2px_10px_rgba(72,54,34,0.08)]">
       {/* Full-bleed Canvas2D Viewport */}
       <canvas
         ref={canvasRef}
@@ -277,9 +315,9 @@ export const CampusViewport: React.FC<CampusViewportProps> = ({
         </button>
       </div>
 
-      {/* Hover Info Chip */}
-      {hoverInfo && hoverInfo.kind !== 'tile' && (
-        <div className="pointer-events-none absolute left-3 top-14 max-w-[260px] rounded-xl border border-[#DFD1B8] bg-[#FFFDF8]/95 px-3 py-2 text-xs shadow-md backdrop-blur-xs">
+      {/* Compact Top-Left Hover Info Chip (students, or objects lacking hintText) */}
+      {showTopLeftHover && hoverInfo && (
+        <div className="pointer-events-none absolute left-3 top-14 max-w-[250px] rounded-xl border border-[#DFD1B8] bg-[#FFFDF8]/95 px-3 py-1.5 text-xs shadow-md backdrop-blur-xs">
           <div className="flex items-center justify-between gap-2">
             <span className="font-bold text-[#1E4D3B]">{hoverInfo.title}</span>
             {hoverInfo.condition !== undefined && (
@@ -289,20 +327,44 @@ export const CampusViewport: React.FC<CampusViewportProps> = ({
             )}
           </div>
           {hoverInfo.subtitle && (
-            <div className="mt-0.5 text-[11px] text-[#5C4E3E]">{hoverInfo.subtitle}</div>
+            <div className="mt-0.5 text-[10.5px] text-[#5C4E3E]">{hoverInfo.subtitle}</div>
           )}
           {hoverInfo.ads && hoverInfo.ads.length > 0 && (
             <div className="mt-1 flex flex-wrap gap-1">
               {hoverInfo.ads.slice(0, 3).map((ad, i) => (
                 <span
                   key={i}
-                  className="rounded bg-[#E3F0E9] px-1.5 py-0.5 text-[10px] font-medium text-[#1E4D3B]"
+                  className="rounded bg-[#E3F0E9] px-1.5 py-0.5 text-[9.5px] font-medium text-[#1E4D3B]"
                 >
                   {ad}
                 </span>
               ))}
             </div>
           )}
+        </div>
+      )}
+
+      {/* Bottom-Left Sleek Interactive Hover Hint Capsule */}
+      {!inBuildMode && hoverInfo?.hintText && (
+        <div
+          className={`pointer-events-none absolute left-3 z-10 max-w-[calc(100%-24px)] sm:max-w-[440px] ${
+            clock.phase === 'live_campus'
+              ? 'bottom-[132px]'
+              : clock.phase === 'planning'
+                ? 'bottom-[62px]'
+                : 'bottom-4'
+          }`}
+        >
+          <div
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-bold shadow-md backdrop-blur-xs ${
+              hoverInfo.actionable === false
+                ? 'border-[#DFD1B8] bg-[#FFFDF8]/95 text-[#5C4E3E]'
+                : 'border-[#1E4D3B]/45 bg-[#1E4D3B]/92 text-[#FAF6EE]'
+            }`}
+          >
+            <Sparkles className="h-3 w-3 shrink-0 text-[#F5C451]" />
+            <span className="truncate">{hoverInfo.hintText}</span>
+          </div>
         </div>
       )}
 
@@ -346,13 +408,61 @@ export const CampusViewport: React.FC<CampusViewportProps> = ({
               <div className="font-bold text-[#1E4D3B]">{Math.round(selectedStudent.trust)}</div>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onOpenClassTab}
-            className="mt-2 w-full cursor-pointer rounded-lg border border-[#1E4D3B]/30 bg-[#E3F0E9] py-1 text-[11px] font-bold text-[#1E4D3B] hover:bg-[#D2E7DC]"
-          >
-            打开完整学生档案
-          </button>
+          {clock.phase === 'live_campus' ? (
+            <div className="mt-2 space-y-1">
+              <div className="grid grid-cols-2 gap-1">
+                <button
+                  type="button"
+                  disabled={
+                    (liveClass.activeSkillCooldowns.cold_call ?? 0) > 0.05 ||
+                    world.player.motives.energy < 6
+                  }
+                  onClick={() =>
+                    onDispatch({
+                      type: 'USE_CLASSROOM_SKILL',
+                      skillId: 'cold_call',
+                      targetStudentGuid: selectedStudent.guid,
+                    })
+                  }
+                  className="cursor-pointer rounded-lg border border-[#C99415] bg-[#FDF0C7] py-1 text-[10.5px] font-bold text-[#7A5000] transition hover:bg-[#F5E0A3] disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  精准提问
+                </button>
+                <button
+                  type="button"
+                  disabled={
+                    (liveClass.activeSkillCooldowns.schedule_talk ?? 0) > 0.05 ||
+                    world.player.motives.energy < 5
+                  }
+                  onClick={() =>
+                    onDispatch({
+                      type: 'USE_CLASSROOM_SKILL',
+                      skillId: 'schedule_talk',
+                      targetStudentGuid: selectedStudent.guid,
+                    })
+                  }
+                  className="cursor-pointer rounded-lg border border-[#A3485A]/50 bg-[#FAE9ED] py-1 text-[10.5px] font-bold text-[#8C354C] transition hover:bg-[#F3D7DE] disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  约课间谈心
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={onOpenClassTab}
+                className="w-full cursor-pointer rounded-lg border border-[#1E4D3B]/30 bg-[#E3F0E9] py-1 text-[10.5px] font-bold text-[#1E4D3B] hover:bg-[#D2E7DC]"
+              >
+                查看完整档案
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={onOpenClassTab}
+              className="mt-2 w-full cursor-pointer rounded-lg border border-[#1E4D3B]/30 bg-[#E3F0E9] py-1 text-[11px] font-bold text-[#1E4D3B] hover:bg-[#D2E7DC]"
+            >
+              查看完整档案
+            </button>
+          )}
         </div>
       )}
 
@@ -479,13 +589,15 @@ export const CampusViewport: React.FC<CampusViewportProps> = ({
               </div>
             </div>
 
-            {/* 5 Classroom Skill Buttons */}
-            <div className="mt-2 grid grid-cols-5 gap-1.5">
+            {/* 5 Classroom Tactical Skill Cards (2-line with smart recommendation) */}
+            <div className="mt-3.5 grid grid-cols-5 gap-1.5">
               {CLASSROOM_SKILLS.map((skill) => {
                 const cd = Math.max(0, liveClass.activeSkillCooldowns[skill.id] ?? 0);
                 const onCd = cd > 0.05;
                 const lowEnergy = world.player.motives.energy < skill.energyCost;
                 const disabled = onCd || lowEnergy;
+                const recBadge = !disabled ? recommendedSkillTags[skill.id] : undefined;
+                const shortEffect = skill.shortEffect || SKILL_SHORT_FALLBACK[skill.id];
                 return (
                   <button
                     key={skill.id}
@@ -499,19 +611,47 @@ export const CampusViewport: React.FC<CampusViewportProps> = ({
                       })
                     }
                     title={skill.desc}
-                    className={`relative flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-2 py-2 text-xs font-bold transition ${
+                    className={`relative flex cursor-pointer flex-col items-start rounded-xl border px-2 py-1.5 text-left transition ${
                       disabled
                         ? 'cursor-not-allowed border-[#DFD1B8] bg-[#F1E8D8]/80 text-[#9B8E7C]'
-                        : 'border-[#1E4D3B]/40 bg-[#FFFDF8] text-[#1E4D3B] hover:border-[#1E4D3B] hover:bg-[#E3F0E9]'
+                        : recBadge
+                          ? 'border-[#C99415] bg-[#FFF8E2] text-[#2B2620] ring-2 ring-[#F5C451]/65 shadow-sm hover:bg-[#FDF0C7]'
+                          : 'border-[#1E4D3B]/35 bg-[#FFFDF8] text-[#1E4D3B] hover:border-[#1E4D3B] hover:bg-[#E3F0E9]'
                     }`}
                   >
-                    {SKILL_ICONS[skill.id]}
-                    <span className="truncate">{skill.label}</span>
-                    {onCd && (
-                      <span className="rounded bg-[#2B2620]/75 px-1 text-[9.5px] text-white tabular-nums">
-                        {cd.toFixed(0)}s
+                    {recBadge && (
+                      <span className="animate-pulse absolute -top-2 right-1.5 rounded-full bg-[#C99415] px-1.5 py-0.2 text-[8.5px] font-black text-white shadow-xs whitespace-nowrap">
+                        {recBadge}
                       </span>
                     )}
+                    <div className="flex w-full items-center justify-between gap-1">
+                      <span className="flex min-w-0 items-center gap-1 text-[11px] font-bold">
+                        {SKILL_ICONS[skill.id]}
+                        <span className="truncate">{skill.label}</span>
+                      </span>
+                      {onCd ? (
+                        <span className="shrink-0 rounded bg-[#2B2620]/80 px-1 text-[9px] font-bold text-white tabular-nums">
+                          {Math.ceil(cd)}s
+                        </span>
+                      ) : (
+                        <span
+                          className={`shrink-0 rounded px-1 text-[9px] font-bold tabular-nums ${
+                            lowEnergy
+                              ? 'bg-[#FCE8E6] text-[#B52B2B]'
+                              : 'bg-[#F1E8D8] text-[#7A5000]'
+                          }`}
+                        >
+                          ⚡-{skill.energyCost}
+                        </span>
+                      )}
+                    </div>
+                    <div
+                      className={`mt-0.5 w-full truncate text-[9.5px] leading-tight ${
+                        disabled ? 'text-[#A09483]' : 'text-[#5C4E3E]'
+                      }`}
+                    >
+                      {shortEffect}
+                    </div>
                   </button>
                 );
               })}
@@ -533,8 +673,17 @@ export const CampusViewport: React.FC<CampusViewportProps> = ({
               onClick={() => onDispatch({ type: 'START_LIVE_CYCLE' })}
               className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#1E4D3B] px-4 py-1.5 text-xs font-bold text-[#FAF6EE] shadow-xs transition hover:bg-[#2B674F] active:scale-[0.98]"
             >
-              <Play className="h-3.5 w-3.5 fill-current" />
-              开始本周期
+              {world.schedule.apUsed === 0 ? (
+                <>
+                  <Sparkles className="h-3.5 w-3.5 text-[#F5C451]" />
+                  智能排班并开启演绎
+                </>
+              ) : (
+                <>
+                  <Play className="h-3.5 w-3.5 fill-current" />
+                  开始本周期演绎
+                </>
+              )}
             </button>
           </div>
         ) : null}

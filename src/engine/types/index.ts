@@ -75,19 +75,64 @@ export type StudentFamilyType =
   | 'single_parent'
   | 'busy_business';
 
+export type ScheduleActivityCategory = 'special' | 'teaching' | 'research' | 'wellness';
+
+export type SchedulePresetId = 'sprint' | 'research' | 'recovery' | 'balanced';
+
 export type ScheduleActivityId =
-  | 'prep_lesson'       // 精准备课
-  | 'grade_homework'    // 精批作业
-  | 'student_talk'      // 谈心转化
-  | 'home_visit'        // 实地家访
-  | 'research_paper'    // 教研/写论文
-  | 'admin_work'        // 行政/德育统筹
-  | 'self_study'        // 学历进修/考证
-  | 'rest_voice'        // 休养护嗓
-  | 'family_time'       // 陪伴家人/相亲
-  | 'exercise'          // 操场晨跑/锻炼
-  | 'side_hustle'       // 合规副业/教辅写作
-  | 'travel_vacation';  // 寒暑假出游解压
+  | 'prep_lesson'              // 精准备课
+  | 'grade_homework'           // 精批作业
+  | 'student_talk'             // 谈心转化
+  | 'home_visit'               // 实地家访
+  | 'research_paper'           // 教研/写论文
+  | 'admin_work'               // 行政/德育统筹
+  | 'self_study'               // 学历进修/考证
+  | 'rest_voice'               // 休养护嗓
+  | 'family_time'              // 陪伴家人/相亲
+  | 'exercise'                 // 操场晨跑/锻炼
+  | 'side_hustle'              // 合规副业/教辅写作
+  | 'travel_vacation'          // 寒暑假出游解压
+  // --- v2.0 本期专属动态限定行动 ---
+  | 'sp_new_home_visit'        // 新生摸底家访 (term 0/5)
+  | 'sp_class_rules'           // 定班规选班委 (term 0/5)
+  | 'sp_midterm_review'        // 期中专题串讲 (term 1/6)
+  | 'sp_decompress_meeting'    // 考前减压班会 (term 1/6)
+  | 'sp_open_class_prep'       // 备战公开课/赛课 (term 2/7 -> 触发公开课卡牌对决)
+  | 'sp_cross_school_observe'  // 跨校听评课观摩 (term 2/7)
+  | 'sp_final_sprint'          // 期末压轴密卷冲刺 (term 3/8)
+  | 'sp_warm_comments'         // 手写期末暖心评语 (term 3/8)
+  | 'sp_holiday_workshop'      // 寒暑期名师研修营 (term 4/9)
+  | 'sp_title_materials'       // 整理职称答辩材料 (条件触发)
+  | 'sp_admin_meeting'         // 主持校务教研会 (条件触发)
+  | 'sp_rural_home_teaching'   // 山区送教上门 (条件触发)
+  | 'sp_deep_voice_care';      // 深度休养护嗓 (条件触发)
+
+export interface ScheduleEffectBadge {
+  label: string;
+  tone: 'good' | 'cost' | 'warn' | 'special';
+}
+
+export interface ScheduleSpecialDef {
+  id: ScheduleActivityId;
+  label: string;
+  desc: string;
+  apCost: number;
+  icon: string;
+  accentColor: string;
+  badgeText: string;
+  effectBadges: ScheduleEffectBadge[];
+  termIndices?: number[];
+  isHoliday?: boolean;
+  triggersDuel?: CardDuelType;
+  condition?: 'title_ready' | 'admin_role' | 'rural_school' | 'low_energy';
+}
+
+export interface SchedulePresetDef {
+  id: SchedulePresetId;
+  label: string;
+  shortDesc: string;
+  accentColor: string;
+}
 
 export type WeChatChannel =
   | 'parent_group'
@@ -398,6 +443,7 @@ export interface LiveActor {
   bubbleTimer: number;
   appearanceSeed: number;
   walkPhase: number;
+  objectCooldowns?: Record<string, number>;
 }
 
 export interface NPCRelation {
@@ -754,6 +800,7 @@ export interface EndingSummary {
 
 export interface SchedulePlan {
   allocations: Partial<Record<ScheduleActivityId, number>>;
+  lastAllocations?: Partial<Record<ScheduleActivityId, number>>;
   stance: TeachingStance;
   homework: HomeworkLevel;
   apBudget: number;
@@ -771,6 +818,10 @@ export interface CycleSummaryReport {
   studentHighlights: string[];
   salarySlip: SalarySlip;
   nextHint: string;
+  classRating?: 'S' | 'A' | 'B' | 'C';
+  avgFocus?: number;
+  comprehension?: number;
+  discipline?: number;
 }
 
 export interface ClassroomLiveState {
@@ -785,6 +836,8 @@ export interface ClassroomLiveState {
   activeSkillCooldowns: Record<ClassroomSkillId, number>;
   lessonCountThisCycle: number;
   interventionsCount: number;
+  liveLogs?: string[];
+  executedActivityIds?: ScheduleActivityId[];
 }
 
 export interface WorldState {
@@ -944,9 +997,13 @@ export type EngineCommand =
   | { type: 'SET_STANCE'; stance: TeachingStance }
   | { type: 'SET_HOMEWORK'; level: HomeworkLevel }
   | { type: 'AUTO_FILL_SCHEDULE' }
+  | { type: 'CLEAR_SCHEDULE' }
+  | { type: 'COPY_LAST_SCHEDULE' }
+  | { type: 'APPLY_SCHEDULE_PRESET'; presetId: SchedulePresetId }
   | { type: 'START_LIVE_CYCLE' }
   | { type: 'SKIP_LIVE_CYCLE' }
   | { type: 'USE_CLASSROOM_SKILL'; skillId: ClassroomSkillId; targetStudentGuid?: string }
+  | { type: 'INTERVENE_STUDENT'; studentGuid: string; action: 'wake' | 'coach' | 'calm' }
   | { type: 'CLICK_STUDENT'; studentGuid: string }
   | { type: 'CLICK_SMART_OBJECT'; objectGuid: string; actionId?: string }
   | { type: 'SWAP_SEATS'; guidA: string; guidB: string }

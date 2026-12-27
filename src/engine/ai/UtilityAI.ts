@@ -116,6 +116,23 @@ export function scoreAdvertisement(
   return Number.isFinite(score) ? score : 0;
 }
 
+function isActiveClassroomLecture(state: WorldState, actor: LiveActor): boolean {
+  return (
+    actor.role === 'teacher' &&
+    state.clock.phase === 'live_campus' &&
+    actor.scene === 'classroom' &&
+    (state.liveClass.phaseLabel === 'morning_read' || state.liveClass.phaseLabel === 'lecture')
+  );
+}
+
+const OBJECT_COOLDOWN_SEC = 12;
+
+const PATROL_SPOTS: ReadonlyArray<{ x: number; y: number }> = [
+  { x: 5, y: 2 },
+  { x: 4, y: 4 },
+  { x: 6, y: 4 },
+];
+
 /**
  * Top-3 Softmax 温度采样（温度 T 默认 0.35），兼顾合理性与生活感。
  */
@@ -125,25 +142,43 @@ export function pickNextActorAction(
   rng: SeededRNG,
   temperature = 0.35,
 ): UtilityCandidate | null {
-  const candidates: UtilityCandidate[] = [];
+  const restrictToTeaching = isActiveClassroomLecture(state, actor);
+  const cooldowns = actor.objectCooldowns ?? {};
+  const allCandidates: UtilityCandidate[] = [];
+  const offCooldownCandidates: UtilityCandidate[] = [];
   const sceneObjects = state.objects.filter((o) => o.scene === actor.scene);
 
   for (const obj of sceneObjects) {
     const def = getSmartObject(obj.defId);
     if (!def || def.advertisements.length === 0) continue;
+    // 授课期强制专注教学设施，严禁自主跑去饮水机/空调等非教学生活对象
+    if (restrictToTeaching && def.category !== 'teaching') continue;
+
+    const onCooldown = (cooldowns[obj.guid] ?? 0) > 0;
     for (const ad of def.advertisements) {
       if (ad.targetRole !== 'any' && ad.targetRole !== actor.role) {
         if (!(actor.role === 'family' && ad.targetRole === 'colleague')) continue;
       }
       const score = scoreAdvertisement(state, actor, obj, def, ad);
-      candidates.push({ object: obj, def, ad, score });
+      const entry = { object: obj, def, ad, score };
+      allCandidates.push(entry);
+      if (!onCooldown) {
+        offCooldownCandidates.push(entry);
+      }
     }
   }
 
+  // 若课堂教学物体全部在冷却中，返回 null 由 tickActorAI 轻巡讲台/过道，避免频繁刷气泡
+  if (offCooldownCandidates.length === 0 && restrictToTeaching) {
+    return null;
+  }
+
+  const candidates = offCooldownCandidates.length > 0 ? offCooldownCandidates : allCandidates;
   if (candidates.length === 0) return null;
   candidates.sort((a, b) => b.score - a.score);
 
-  const emergency = actor.role === 'teacher' && isEmergencyNeed(state.player.motives);
+  const emergency =
+    actor.role === 'teacher' && !restrictToTeaching && isEmergencyNeed(state.player.motives);
   if (emergency) {
     return candidates[0] ?? null;
   }
@@ -179,6 +214,7 @@ export function assignActorTarget(
   obj: SmartObjectInstance,
   def: SmartObjectDef,
   ad: Advertisement,
+  options?: { isManual?: boolean; silent?: boolean },
 ): void {
   // 释放旧目标占用
   if (actor.targetObjectGuid) {
@@ -186,6 +222,10 @@ export function assignActorTarget(
     if (oldObj && oldObj.occupiedByGuid === actor.guid) {
       oldObj.occupiedByGuid = null;
     }
+  }
+
+  if (options?.isManual && actor.objectCooldowns) {
+    delete actor.objectCooldowns[obj.guid];
   }
 
   actor.targetObjectGuid = obj.guid;
@@ -196,16 +236,22 @@ export function assignActorTarget(
   actor.actionTimer = Math.max(2.0, ad.durationSec * 0.65);
   actor.path = findPath(actor.scene, actor.tileX, actor.tileY, obj.tileX, obj.tileY, state.objects);
   actor.liveState = actor.path.length > 0 ? 'walking' : ad.targetRole === 'teacher' ? 'teaching' : 'working';
-  actor.bubbleText = ad.label;
-  actor.bubbleIcon =
-    (ad.motiveDeltas.health ?? 0) > 0
-      ? '🍵'
-      : (ad.motiveDeltas.energy ?? 0) > 0
-        ? '💤'
-        : ad.skillDeltas
-          ? '📖'
-          : '✨';
-  actor.bubbleTimer = 2.6;
+  if (!options?.silent) {
+    actor.bubbleText = ad.label;
+    actor.bubbleIcon =
+      (ad.motiveDeltas.health ?? 0) > 0
+        ? '🍵'
+        : (ad.motiveDeltas.energy ?? 0) > 0
+          ? '💤'
+          : ad.skillDeltas
+            ? '📖'
+            : '✨';
+    actor.bubbleTimer = options?.isManual ? 2.2 : 1.6;
+  } else {
+    actor.bubbleText = undefined;
+    actor.bubbleIcon = undefined;
+    actor.bubbleTimer = 0;
+  }
   obj.occupiedByGuid = actor.guid;
 }
 
@@ -221,6 +267,18 @@ export function tickActorAI(
 ): void {
   const dt = finiteClamp(dtSec, 0, 2.0, 0);
   if (dt <= 0) return;
+
+  // 衰减每个智能对象的防连刷冷却时间
+  if (actor.objectCooldowns) {
+    for (const key of Object.keys(actor.objectCooldowns)) {
+      const next = (actor.objectCooldowns[key] ?? 0) - dt;
+      if (next <= 0) {
+        delete actor.objectCooldowns[key];
+      } else {
+        actor.objectCooldowns[key] = next;
+      }
+    }
+  }
 
   if (actor.bubbleTimer > 0) {
     actor.bubbleTimer = Math.max(0, actor.bubbleTimer - dt);
@@ -276,6 +334,8 @@ export function tickActorAI(
         if (obj.occupiedByGuid === actor.guid) {
           obj.occupiedByGuid = null;
         }
+        if (!actor.objectCooldowns) actor.objectCooldowns = {};
+        actor.objectCooldowns[obj.guid] = OBJECT_COOLDOWN_SEC;
       }
       actor.targetObjectGuid = null;
     }
@@ -286,6 +346,19 @@ export function tickActorAI(
   const candidate = pickNextActorAction(state, actor, rng);
   if (candidate) {
     assignActorTarget(state, actor, candidate.object, candidate.def, candidate.ad);
+  } else if (isActiveClassroomLecture(state, actor)) {
+    // 授课期所有教学设施冷却时，轻巡讲台与过道，不冒多余气泡
+    const spot = rng.pick([...PATROL_SPOTS]);
+    actor.targetTileX = spot.x;
+    actor.targetTileY = spot.y;
+    actor.activity = 'lecture_patrol';
+    actor.actionLabel = '巡堂授课';
+    actor.actionTimer = rng.range(2.2, 3.6);
+    actor.path = findPath(actor.scene, actor.tileX, actor.tileY, spot.x, spot.y, state.objects);
+    actor.liveState = actor.path.length > 0 ? 'walking' : 'teaching';
+    actor.bubbleText = undefined;
+    actor.bubbleIcon = undefined;
+    actor.bubbleTimer = 0;
   } else {
     actor.actionTimer = rng.range(1.5, 3.0);
     actor.liveState = 'resting';

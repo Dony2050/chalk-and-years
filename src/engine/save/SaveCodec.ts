@@ -1,4 +1,4 @@
-import type { SaveSnapshotV1, WorldState } from '../types';
+import type { SaveSnapshotV1, ScheduleActivityId, WorldState } from '../types';
 import { clampMotives, finite, finiteClamp } from '../systems/MotiveSystem';
 
 export const CURRENT_SCHEMA_VERSION = 1;
@@ -64,6 +64,41 @@ function migrateAndSanitizeState(rawState: Partial<WorldState>): WorldState {
 
   s.objects = Array.isArray(s.objects) ? s.objects : [];
   s.colleagueActors = Array.isArray(s.colleagueActors) ? s.colleagueActors : [];
+
+  const sanitizeCooldowns = (raw: unknown): Record<string, number> => {
+    const out: Record<string, number> = {};
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+      for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+        const n = finite(v, 0);
+        if (n > 0) out[k] = finiteClamp(n, 0, 60, 0);
+      }
+    }
+    return out;
+  };
+  if (s.teacherActor) {
+    s.teacherActor.objectCooldowns = sanitizeCooldowns(s.teacherActor.objectCooldowns);
+  }
+  for (const col of s.colleagueActors) {
+    col.objectCooldowns = sanitizeCooldowns(col.objectCooldowns);
+  }
+
+  if (s.schedule) {
+    s.schedule.allocations =
+      s.schedule.allocations && typeof s.schedule.allocations === 'object' ? s.schedule.allocations : {};
+    s.schedule.lastAllocations =
+      s.schedule.lastAllocations && typeof s.schedule.lastAllocations === 'object'
+        ? s.schedule.lastAllocations
+        : {};
+  }
+
+  if (s.liveClass) {
+    s.liveClass.liveLogs = Array.isArray(s.liveClass.liveLogs)
+      ? s.liveClass.liveLogs.filter((item): item is string => typeof item === 'string').slice(0, 8)
+      : [];
+    s.liveClass.executedActivityIds = Array.isArray(s.liveClass.executedActivityIds)
+      ? s.liveClass.executedActivityIds.filter((item): item is ScheduleActivityId => typeof item === 'string')
+      : [];
+  }
   s.alumni = Array.isArray(s.alumni) ? s.alumni : [];
   s.npcs = Array.isArray(s.npcs) ? s.npcs : [];
   s.wechatThreads = Array.isArray(s.wechatThreads) ? s.wechatThreads : [];

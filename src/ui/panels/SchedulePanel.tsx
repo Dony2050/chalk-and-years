@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   BookOpen,
   CheckSquare,
@@ -14,25 +14,51 @@ import {
   Plane,
   Wand2,
   Play,
-  FastForward,
   Minus,
   Plus,
-  ArrowRight,
   Sparkles,
+  Trash2,
+  RotateCcw,
+  Crown,
+  Swords,
+  Trophy,
+  Users,
+  Shield,
+  Award,
+  Star,
+  Flame,
+  Eye,
+  Mountain,
+  Zap,
+  HeartHandshake,
+  Presentation,
+  Stethoscope,
+  Compass,
 } from 'lucide-react';
 import type {
   EngineCommand,
   HomeworkLevel,
+  ScheduleActivityCategory,
   ScheduleActivityId,
+  ScheduleEffectBadge,
+  ScheduleSpecialDef,
   TeachingStance,
   WorldState,
 } from '@/engine/types';
-import { SCHEDULE_ACTIVITIES } from '@/data';
+import { getActiveScheduleSpecials } from '@/engine';
+import {
+  SCHEDULE_ACTIVITIES,
+  SCHEDULE_PRESETS,
+  type ScheduleActivityDef,
+} from '@/data';
 import { isHolidayTerm, getCycleShortLabel } from '@/ui/shared/formatters';
+import { LiveCommandPanel } from './LiveCommandPanel';
+import { CycleSummaryPanel } from './CycleSummaryPanel';
 
 interface SchedulePanelProps {
   world: WorldState;
   onDispatch: (cmd: EngineCommand) => void;
+  onSelectStudent?: (guid: string | null) => void;
 }
 
 const ACTIVITY_ICON_MAP: Record<string, React.ReactNode> = {
@@ -48,6 +74,22 @@ const ACTIVITY_ICON_MAP: Record<string, React.ReactNode> = {
   activity: <Activity className="h-3.5 w-3.5" />,
   wallet: <Wallet className="h-3.5 w-3.5" />,
   plane: <Plane className="h-3.5 w-3.5" />,
+  trophy: <Trophy className="h-3.5 w-3.5" />,
+  users: <Users className="h-3.5 w-3.5" />,
+  shield: <Shield className="h-3.5 w-3.5" />,
+  award: <Award className="h-3.5 w-3.5" />,
+  star: <Star className="h-3.5 w-3.5" />,
+  flame: <Flame className="h-3.5 w-3.5" />,
+  eye: <Eye className="h-3.5 w-3.5" />,
+  mountain: <Mountain className="h-3.5 w-3.5" />,
+  zap: <Zap className="h-3.5 w-3.5" />,
+  swords: <Swords className="h-3.5 w-3.5" />,
+  'heart-handshake': <HeartHandshake className="h-3.5 w-3.5" />,
+  presentation: <Presentation className="h-3.5 w-3.5" />,
+  stethoscope: <Stethoscope className="h-3.5 w-3.5" />,
+  sparkles: <Sparkles className="h-3.5 w-3.5" />,
+  crown: <Crown className="h-3.5 w-3.5" />,
+  compass: <Compass className="h-3.5 w-3.5" />,
 };
 
 const STANCES: Array<{ id: TeachingStance; label: string; desc: string }> = [
@@ -63,86 +105,330 @@ const HOMEWORK_LEVELS: Array<{ id: HomeworkLevel; label: string; desc: string }>
   { id: 'heavy', label: '加量', desc: '高掌握高压力' },
 ];
 
-export const SchedulePanel: React.FC<SchedulePanelProps> = ({ world, onDispatch }) => {
+type FilterTab = 'all' | ScheduleActivityCategory;
+
+const PERMANENT_CATEGORIES: Array<{ id: Exclude<ScheduleActivityCategory, 'special'>; label: string }> = [
+  { id: 'teaching', label: '教学育人' },
+  { id: 'research', label: '进阶教研' },
+  { id: 'wellness', label: '休养生活' },
+];
+
+const FALLBACK_CATEGORY_MAP: Partial<Record<ScheduleActivityId, Exclude<ScheduleActivityCategory, 'special'>>> = {
+  prep_lesson: 'teaching',
+  grade_homework: 'teaching',
+  student_talk: 'teaching',
+  home_visit: 'teaching',
+  research_paper: 'research',
+  admin_work: 'research',
+  self_study: 'research',
+  side_hustle: 'research',
+  rest_voice: 'wellness',
+  family_time: 'wellness',
+  exercise: 'wellness',
+  travel_vacation: 'wellness',
+};
+
+function getActCategory(act: ScheduleActivityDef): Exclude<ScheduleActivityCategory, 'special'> {
+  if (act.category && act.category !== 'special') return act.category;
+  return FALLBACK_CATEGORY_MAP[act.id] ?? 'teaching';
+}
+
+function getBadgeStyle(tone: ScheduleEffectBadge['tone']): string {
+  switch (tone) {
+    case 'good':
+      return 'border-[#B6DAC9] bg-[#E5F4EE] text-[#1E4D3B]';
+    case 'cost':
+      return 'border-[#DFD1B8] bg-[#F1E8D8] text-[#6E6254]';
+    case 'warn':
+      return 'border-[#EABAB5] bg-[#FCE8E6] text-[#B52B2B]';
+    case 'special':
+      return 'border-[#E4C263] bg-[#FDF0C7] text-[#8A5A00]';
+  }
+}
+
+export const SchedulePanel: React.FC<SchedulePanelProps> = ({
+  world,
+  onDispatch,
+  onSelectStudent,
+}) => {
+  const [filterTab, setFilterTab] = useState<FilterTab>('all');
+
   const { schedule, clock, player } = world;
+
+  const activeSpecials: ScheduleSpecialDef[] = useMemo(
+    () => getActiveScheduleSpecials(world),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      clock.termIndex,
+      clock.year,
+      world.career.schoolTier,
+      world.career.track,
+      world.career.titleRank,
+      world.career.yearsInCurrentTitle,
+      player.motives.energy,
+      player.motives.health,
+      world.principal,
+    ],
+  );
+
+  // Phase routing: live command panel / cycle summary / planning
+  if (clock.phase === 'live_campus') {
+    return (
+      <LiveCommandPanel
+        world={world}
+        onDispatch={onDispatch}
+        onSelectStudent={onSelectStudent}
+      />
+    );
+  }
+  if (clock.phase === 'summary') {
+    return <CycleSummaryPanel world={world} onDispatch={onDispatch} />;
+  }
+
   const isHoliday = isHolidayTerm(clock.termIndex);
   const apLeft = Math.max(0, schedule.apBudget - schedule.apUsed);
   const canEdit = clock.phase === 'planning';
 
-  const visibleActivities = SCHEDULE_ACTIVITIES.filter((act) =>
+  const hasLastAlloc =
+    schedule.lastAllocations !== undefined &&
+    Object.values(schedule.lastAllocations).some((v) => (v ?? 0) > 0);
+
+  const visiblePermanent = SCHEDULE_ACTIVITIES.filter((act) =>
     isHoliday ? act.isHoliday : act.isTeaching,
   );
 
+  const groupedPermanent = PERMANENT_CATEGORIES.map((cat) => ({
+    ...cat,
+    items: visiblePermanent.filter((act) => getActCategory(act) === cat.id),
+  })).filter((grp) => grp.items.length > 0);
+
   const allocOf = (id: ScheduleActivityId): number => schedule.allocations[id] ?? 0;
+
+  const showSpecials =
+    activeSpecials.length > 0 && (filterTab === 'all' || filterTab === 'special');
+
+  const renderActivityCard = (
+    item: {
+      id: ScheduleActivityId;
+      label: string;
+      desc: string;
+      apCost: number;
+      icon: string;
+      accentColor: string;
+      effectBadges?: ScheduleEffectBadge[];
+      badgeText?: string;
+      triggersDuel?: string;
+    },
+    isSpecialCard: boolean,
+  ) => {
+    const count = allocOf(item.id);
+    const canAdd = canEdit && apLeft >= item.apCost;
+    const canSub = canEdit && count > 0;
+    const badges = item.effectBadges ?? [];
+
+    return (
+      <div
+        key={item.id}
+        className={`flex items-start justify-between gap-2 rounded-xl border px-2.5 py-2 transition ${
+          isSpecialCard
+            ? count > 0
+              ? 'border-[#C99415] bg-[#FFF4CF] shadow-xs'
+              : 'border-[#E0BE6B] bg-[#FFFDF5] hover:border-[#C99415]'
+            : count > 0
+              ? 'border-[#1E4D3B]/65 bg-[#F2F8F4] shadow-[0_1px_3px_rgba(30,77,59,0.08)]'
+              : 'border-[#DFD1B8] bg-[#FFFDF8] hover:border-[#C28A52]/70'
+        }`}
+      >
+        <div className="flex min-w-0 flex-1 items-start gap-2">
+          <div
+            className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-white shadow-xs"
+            style={{ backgroundColor: item.accentColor }}
+          >
+            {ACTIVITY_ICON_MAP[item.icon] ?? <Sparkles className="h-3.5 w-3.5" />}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="text-xs font-bold text-[#2B2620]">{item.label}</span>
+              <span className="rounded bg-[#F1E8D8] px-1.5 py-0.2 text-[9px] font-bold text-[#8C5E32] tabular-nums">
+                {item.apCost} AP
+              </span>
+              {isSpecialCard && item.badgeText && (
+                <span className="inline-flex items-center gap-0.5 rounded bg-[#FDF0C7] border border-[#E4C263] px-1.5 py-0.2 text-[9px] font-bold text-[#8A5A00]">
+                  {item.triggersDuel && <Swords className="h-2.5 w-2.5" />}
+                  {item.badgeText}
+                </span>
+              )}
+            </div>
+            <p className="mt-0.5 text-[10px] leading-snug text-[#6E6254]">{item.desc}</p>
+            {badges.length > 0 && (
+              <div className="mt-1.5 flex flex-wrap gap-1">
+                {badges.map((b, idx) => (
+                  <span
+                    key={`${b.label}-${idx}`}
+                    className={`rounded border px-1.5 py-0.2 text-[9.5px] font-semibold leading-tight tabular-nums ${getBadgeStyle(b.tone)}`}
+                  >
+                    {b.label}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1 pt-0.5">
+          <button
+            type="button"
+            disabled={!canSub}
+            onClick={() =>
+              onDispatch({ type: 'UPDATE_SCHEDULE_ALLOC', activityId: item.id, delta: -1 })
+            }
+            className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border border-[#DFD1B8] bg-[#FAF6EE] text-[#5C4E3E] transition hover:bg-[#F1E8D8] disabled:cursor-not-allowed disabled:opacity-35"
+            aria-label={`减少${item.label}`}
+          >
+            <Minus className="h-3 w-3" />
+          </button>
+          <span className="w-5 text-center text-xs font-bold text-[#1E4D3B] tabular-nums">
+            {count}
+          </span>
+          <button
+            type="button"
+            disabled={!canAdd}
+            onClick={() =>
+              onDispatch({ type: 'UPDATE_SCHEDULE_ALLOC', activityId: item.id, delta: 1 })
+            }
+            className={`flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border text-[#FAF6EE] transition disabled:cursor-not-allowed disabled:opacity-35 ${
+              isSpecialCard
+                ? 'border-[#C99415] bg-[#C99415] hover:bg-[#B08010]'
+                : 'border-[#1E4D3B] bg-[#1E4D3B] hover:bg-[#2B674F]'
+            }`}
+            aria-label={`增加${item.label}`}
+          >
+            <Plus className="h-3 w-3" />
+          </button>
+        </div>
+      </div>
+    );
+  };
 
   return (
     <div className="flex h-full flex-col">
       {/* Scrollable schedule body */}
-      <div className="flex-1 overflow-y-auto p-3.5 space-y-3.5">
-        {/* Cycle Header & AP Pips */}
+      <div className="flex-1 space-y-3 overflow-y-auto p-3.5">
+        {/* Top AP Card & 1-Click Toolbar */}
         <div className="paper-surface rounded-xl border border-[#C28A52] p-3">
-          <div className="flex items-center justify-between gap-2">
-            <div>
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
               <div className="flex items-center gap-1.5">
                 <span className="rounded bg-[#1E4D3B] px-2 py-0.5 text-[10px] font-bold text-[#FAF6EE]">
                   {isHoliday ? '假期休整' : '教学周期'}
                 </span>
-                <span className="text-xs font-bold text-[#2B2620]">
+                <span className="truncate text-xs font-bold text-[#2B2620]">
                   {getCycleShortLabel(clock.termIndex)}
                 </span>
               </div>
-              <p className="mt-1 text-[11px] text-[#6E6254]">
+              <p className="mt-1 text-[10.5px] text-[#6E6254]">
                 {canEdit
-                  ? '合理分配本周期精力点（AP），兼顾育人、成长与护嗓'
-                  : clock.phase === 'live_campus'
-                    ? '课堂与校园正在实时演绎中…'
-                    : clock.phase === 'summary'
-                      ? '本周期已结算，点击下方按钮进入下一周期'
-                      : '请先处理当前弹出的事件或成绩单'}
+                  ? schedule.apUsed === 0
+                    ? `自由点击「+」或下方预设分配 ${schedule.apBudget} 点精力`
+                    : apLeft > 0
+                      ? `还可继续分配 ${apLeft} AP，或直接开课演绎`
+                      : '精力已排满，可微调或直接开始本周期演绎'
+                  : '请先处理屏幕中央的事件抉择或成绩单'}
               </p>
             </div>
+            <span className="shrink-0 rounded-lg bg-[#E3F0E9] px-2 py-1 text-[11px] font-bold text-[#1E4D3B] tabular-nums">
+              {schedule.apUsed}/{schedule.apBudget} AP
+            </span>
+          </div>
 
+          {/* AP Pips */}
+          <div className="mt-2 flex items-center gap-1">
+            {Array.from({ length: Math.max(1, schedule.apBudget) }).map((_, idx) => {
+              const used = idx < schedule.apUsed;
+              return (
+                <span
+                  key={idx}
+                  className={`h-2 flex-1 rounded-full transition ${
+                    used ? 'bg-[#1E4D3B]' : 'bg-[#E5DAC8]'
+                  }`}
+                />
+              );
+            })}
+          </div>
+
+          {/* Crisp 1-Click Toolbar */}
+          <div className="mt-2.5 grid grid-cols-3 gap-1.5 border-t border-[#E8DDCB] pt-2">
+            <button
+              type="button"
+              disabled={!canEdit || schedule.apUsed === 0}
+              onClick={() => onDispatch({ type: 'CLEAR_SCHEDULE' })}
+              className="inline-flex cursor-pointer items-center justify-center gap-1 rounded-lg border border-[#DFD1B8] bg-[#FAF6EE] py-1 text-[10.5px] font-bold text-[#5C4E3E] transition hover:bg-[#F1E8D8] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <Trash2 className="h-3 w-3" />
+              清空
+            </button>
+            <button
+              type="button"
+              disabled={!canEdit || !hasLastAlloc}
+              onClick={() => onDispatch({ type: 'COPY_LAST_SCHEDULE' })}
+              className="inline-flex cursor-pointer items-center justify-center gap-1 rounded-lg border border-[#DFD1B8] bg-[#FAF6EE] py-1 text-[10.5px] font-bold text-[#5C4E3E] transition hover:bg-[#F1E8D8] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <RotateCcw className="h-3 w-3" />
+              沿用上期
+            </button>
             <button
               type="button"
               disabled={!canEdit}
               onClick={() => onDispatch({ type: 'AUTO_FILL_SCHEDULE' })}
-              className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-[#C28A52] bg-[#FDF0C7] px-2.5 py-1.5 text-[11px] font-bold text-[#7A5000] transition hover:bg-[#F5C451]/60 disabled:cursor-not-allowed disabled:opacity-45"
+              className="inline-flex cursor-pointer items-center justify-center gap-1 rounded-lg border border-[#C28A52] bg-[#FDF0C7] py-1 text-[10.5px] font-bold text-[#7A5000] transition hover:bg-[#F5C451]/65 disabled:cursor-not-allowed disabled:opacity-45"
             >
-              <Wand2 className="h-3.5 w-3.5" />
+              <Wand2 className="h-3 w-3" />
               智能排班
             </button>
           </div>
+        </div>
 
-          <div className="mt-2.5 flex items-center justify-between border-t border-[#E8DDCB] pt-2">
-            <div className="flex flex-wrap items-center gap-1">
-              {Array.from({ length: Math.max(1, schedule.apBudget) }).map((_, idx) => {
-                const used = idx < schedule.apUsed;
-                return (
-                  <span
-                    key={idx}
-                    className={`h-2.5 w-5 rounded-full transition ${
-                      used ? 'bg-[#1E4D3B]' : 'bg-[#E5DAC8]'
-                    }`}
-                  />
-                );
-              })}
-            </div>
-            <span className="text-[11px] font-bold text-[#1E4D3B] tabular-nums whitespace-nowrap">
-              已用 {schedule.apUsed}/{schedule.apBudget} AP
+        {/* 4 Strategy Preset Chips */}
+        <div className="space-y-1">
+          <div className="flex items-center justify-between px-0.5">
+            <span className="text-[10px] font-bold tracking-wide text-[#8C5E32]">
+              快捷策略预设（一键配好再微调）
             </span>
+          </div>
+          <div className="grid grid-cols-4 gap-1.5">
+            {SCHEDULE_PRESETS.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                disabled={!canEdit}
+                title={preset.shortDesc}
+                onClick={() =>
+                  onDispatch({ type: 'APPLY_SCHEDULE_PRESET', presetId: preset.id })
+                }
+                className="flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl border border-[#DFD1B8] bg-[#FFFDF8] px-1 py-1.5 text-center transition hover:border-[#C28A52] hover:bg-[#FFF8E8] disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                <span
+                  className="h-1.5 w-5 rounded-full"
+                  style={{ backgroundColor: preset.accentColor }}
+                />
+                <span className="text-[10.5px] font-bold text-[#2B2620] whitespace-nowrap">
+                  {preset.label}
+                </span>
+              </button>
+            ))}
           </div>
         </div>
 
         {/* Active Moodlets Strip */}
         {player.moodlets.length > 0 && (
-          <div className="space-y-1.5">
+          <div className="space-y-1">
             <div className="text-[10px] font-bold tracking-wide text-[#8C5E32]">当前心境状态</div>
             <div className="flex flex-wrap gap-1.5">
               {player.moodlets.map((m) => (
                 <div
                   key={m.id}
                   title={`${m.description}（剩余 ${m.remainingCycles} 周期）`}
-                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${
+                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10.5px] font-medium ${
                     m.kind === 'positive'
                       ? 'border-[#A7CBB7] bg-[#E5F4EE] text-[#1E4D3B]'
                       : m.kind === 'negative'
@@ -152,7 +438,7 @@ export const SchedulePanel: React.FC<SchedulePanelProps> = ({ world, onDispatch 
                 >
                   <span>{m.icon}</span>
                   <span>{m.label}</span>
-                  <span className="text-[10px] opacity-75 tabular-nums">
+                  <span className="text-[9.5px] opacity-75 tabular-nums">
                     {m.remainingCycles}期
                   </span>
                 </div>
@@ -161,79 +447,94 @@ export const SchedulePanel: React.FC<SchedulePanelProps> = ({ world, onDispatch 
           </div>
         )}
 
-        {/* Activities List */}
-        <div className="space-y-1.5">
-          <div className="text-[10px] font-bold tracking-wide text-[#8C5E32]">
-            {isHoliday ? '假期安排选项' : '本周期行动安排'}
-          </div>
-          <div className="space-y-1.5">
-            {visibleActivities.map((act) => {
-              const count = allocOf(act.id);
-              const canAdd = canEdit && apLeft >= act.apCost;
-              const canSub = canEdit && count > 0;
-              return (
-                <div
-                  key={act.id}
-                  className={`flex items-center justify-between gap-2 rounded-xl border px-2.5 py-2 transition ${
-                    count > 0
-                      ? 'border-[#1E4D3B]/60 bg-[#F3F8F5]'
-                      : 'border-[#DFD1B8] bg-[#FFFDF8]'
-                  }`}
-                >
-                  <div className="flex min-w-0 items-start gap-2">
-                    <div
-                      className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-white"
-                      style={{ backgroundColor: act.accentColor }}
-                    >
-                      {ACTIVITY_ICON_MAP[act.icon] ?? <Sparkles className="h-3.5 w-3.5" />}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-xs font-bold text-[#2B2620]">{act.label}</span>
-                        <span className="rounded bg-[#F1E8D8] px-1.5 py-0.2 text-[9px] font-bold text-[#8C5E32] tabular-nums">
-                          {act.apCost} AP
-                        </span>
-                      </div>
-                      <p className="mt-0.5 text-[10px] leading-snug text-[#6E6254]">{act.desc}</p>
-                    </div>
-                  </div>
-
-                  <div className="flex shrink-0 items-center gap-1">
-                    <button
-                      type="button"
-                      disabled={!canSub}
-                      onClick={() =>
-                        onDispatch({ type: 'UPDATE_SCHEDULE_ALLOC', activityId: act.id, delta: -1 })
-                      }
-                      className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border border-[#DFD1B8] bg-[#FAF6EE] text-[#5C4E3E] transition hover:bg-[#F1E8D8] disabled:cursor-not-allowed disabled:opacity-35"
-                      aria-label={`减少${act.label}`}
-                    >
-                      <Minus className="h-3 w-3" />
-                    </button>
-                    <span className="w-5 text-center text-xs font-bold text-[#1E4D3B] tabular-nums">
-                      {count}
-                    </span>
-                    <button
-                      type="button"
-                      disabled={!canAdd}
-                      onClick={() =>
-                        onDispatch({ type: 'UPDATE_SCHEDULE_ALLOC', activityId: act.id, delta: 1 })
-                      }
-                      className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border border-[#1E4D3B] bg-[#1E4D3B] text-[#FAF6EE] transition hover:bg-[#2B674F] disabled:cursor-not-allowed disabled:opacity-35"
-                      aria-label={`增加${act.label}`}
-                    >
-                      <Plus className="h-3 w-3" />
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+        {/* Category Filter Pills */}
+        <div className="flex flex-wrap items-center gap-1">
+          {(
+            [
+              { id: 'all' as FilterTab, label: '全部' },
+              { id: 'special' as FilterTab, label: '本期专属', count: activeSpecials.length },
+              { id: 'teaching' as FilterTab, label: '教学育人' },
+              { id: 'research' as FilterTab, label: '进阶教研' },
+              { id: 'wellness' as FilterTab, label: '休养生活' },
+            ]
+          ).map((tab) => {
+            const active = filterTab === tab.id;
+            const isGold = tab.id === 'special';
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setFilterTab(tab.id)}
+                className={`inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold transition whitespace-nowrap ${
+                  active
+                    ? isGold
+                      ? 'border-[#C99415] bg-[#C99415] text-[#FFFDF8]'
+                      : 'border-[#1E4D3B] bg-[#1E4D3B] text-[#FAF6EE]'
+                    : isGold && (tab.count ?? 0) > 0
+                      ? 'border-[#E4C263] bg-[#FDF0C7] text-[#8A5A00] hover:bg-[#F8E29D]'
+                      : 'border-[#DFD1B8] bg-[#FAF6EE] text-[#5C4E3E] hover:bg-[#F1E8D8]'
+                }`}
+              >
+                <span>{tab.label}</span>
+                {tab.count !== undefined && tab.count > 0 && (
+                  <span
+                    className={`rounded-full px-1 text-[9px] font-black tabular-nums ${
+                      active ? 'bg-white/25 text-white' : 'bg-[#C99415] text-white'
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
+
+        {/* Gold Dynamic Cycle Specials Section (Pinned on Top) */}
+        {showSpecials && (
+          <div className="rounded-2xl border-2 border-[#C99415]/80 bg-gradient-to-b from-[#FFF6D6] to-[#FFFDF5] p-2.5 shadow-xs space-y-2">
+            <div className="flex items-center justify-between px-0.5">
+              <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#8A5A00]">
+                <Crown className="h-3.5 w-3.5 text-[#C99415]" />
+                <span>本期专属 · 动态限定行动</span>
+              </div>
+              <span className="rounded-full bg-[#C99415] px-2 py-0.2 text-[9px] font-bold text-white">
+                {activeSpecials.length} 项限定
+              </span>
+            </div>
+            <div className="space-y-1.5">
+              {activeSpecials.map((sp) => renderActivityCard(sp, true))}
+            </div>
+          </div>
+        )}
+
+        {filterTab === 'special' && activeSpecials.length === 0 && (
+          <div className="rounded-xl border border-[#DFD1B8] bg-[#FAF6EE] px-3 py-4 text-center text-[11px] text-[#6E6254]">
+            本周期暂无额外限定任务，可切换至其他分类分配常规行动。
+          </div>
+        )}
+
+        {/* Permanent Actions Grouped by Category */}
+        {filterTab !== 'special' &&
+          groupedPermanent
+            .filter((grp) => filterTab === 'all' || grp.id === filterTab)
+            .map((grp) => (
+              <div key={grp.id} className="space-y-1.5">
+                <div className="flex items-center justify-between px-0.5">
+                  <span className="text-[10.5px] font-bold tracking-wide text-[#8C5E32]">
+                    {grp.label}
+                  </span>
+                  <span className="h-px flex-1 ml-2 bg-[#E8DDCB]" />
+                </div>
+                <div className="space-y-1.5">
+                  {grp.items.map((act) => renderActivityCard(act, false))}
+                </div>
+              </div>
+            ))}
 
         {/* Teaching Stance & Homework (only during teaching cycles) */}
         {!isHoliday && (
-          <div className="grid grid-cols-1 gap-3">
+          <div className="grid grid-cols-1 gap-2.5 pt-1">
             <div className="soft-card rounded-xl p-3">
               <div className="mb-2 text-[11px] font-bold text-[#1E4D3B]">教学风格</div>
               <div className="grid grid-cols-2 gap-1.5">
@@ -290,36 +591,40 @@ export const SchedulePanel: React.FC<SchedulePanelProps> = ({ world, onDispatch 
       {/* Pinned primary cycle action footer */}
       <div className="shrink-0 border-t border-[#DFD1B8] bg-[#FFFDF8] p-3">
         {clock.phase === 'planning' && (
-          <button
-            type="button"
-            onClick={() => onDispatch({ type: 'START_LIVE_CYCLE' })}
-            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#1E4D3B] py-2.5 text-sm font-bold text-[#FAF6EE] shadow-sm transition hover:bg-[#2B674F] active:scale-[0.99]"
-          >
-            <Play className="h-4 w-4 fill-current" />
-            开始本周期演绎
-          </button>
-        )}
-
-        {clock.phase === 'live_campus' && (
-          <button
-            type="button"
-            onClick={() => onDispatch({ type: 'SKIP_LIVE_CYCLE' })}
-            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-[#C28A52] bg-[#FDF0C7] py-2.5 text-sm font-bold text-[#6E4900] transition hover:bg-[#F5C451]/70"
-          >
-            <FastForward className="h-4 w-4" />
-            跳过演绎 · 进入结算
-          </button>
-        )}
-
-        {clock.phase === 'summary' && (
-          <button
-            type="button"
-            onClick={() => onDispatch({ type: 'FINISH_SUMMARY_NEXT_CYCLE' })}
-            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#D64545] py-2.5 text-sm font-bold text-[#FAF6EE] shadow-sm transition hover:bg-[#BD3737]"
-          >
-            结算并开启下一周期
-            <ArrowRight className="h-4 w-4" />
-          </button>
+          <div>
+            {schedule.apUsed === 0 && (
+              <div className="mb-1.5 text-center text-[10px] text-[#8C5E32]">
+                也可先点击上方「+」或预设方案自由分配 AP
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => onDispatch({ type: 'START_LIVE_CYCLE' })}
+              title={
+                schedule.apUsed === 0
+                  ? '将按当前状态智能补齐 AP 并直接开启本周期实时演绎'
+                  : '开启本周期实时校园与课堂演绎'
+              }
+              className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#1E4D3B] py-2.5 text-sm font-bold text-[#FAF6EE] shadow-sm transition hover:bg-[#2B674F] active:scale-[0.99]"
+            >
+              {schedule.apUsed === 0 ? (
+                <>
+                  <Sparkles className="h-4 w-4 text-[#F5C451]" />
+                  <span>智能排班并开启演绎</span>
+                </>
+              ) : (
+                <>
+                  <Play className="h-4 w-4 fill-current" />
+                  <span>开始本周期演绎</span>
+                  {apLeft > 0 && (
+                    <span className="rounded-full bg-white/20 px-2 py-0.2 text-[10.5px] font-semibold tabular-nums">
+                      已排 {schedule.apUsed}/{schedule.apBudget} AP
+                    </span>
+                  )}
+                </>
+              )}
+            </button>
+          </div>
         )}
 
         {clock.phase === 'events' && (

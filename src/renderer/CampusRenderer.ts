@@ -5,6 +5,8 @@
 import { getSmartObject } from '../data';
 import type {
   LiveActor,
+  Motives,
+  ProfessionalSkills,
   SceneId,
   Season,
   SmartObjectDef,
@@ -53,6 +55,8 @@ export interface HoverInfo {
   liveState?: StudentLiveState;
   validPlacement?: boolean;
   reason?: string;
+  hintText?: string;
+  actionable?: boolean;
 }
 
 export interface CampusRendererCallbacks {
@@ -87,6 +91,56 @@ const LIVE_STATE_LABELS: Record<StudentLiveState, string> = {
   confused: '一脸困惑',
   anxious: '略显焦虑',
 };
+
+const ACTIONABLE_STUDENT_STATES = new Set<StudentLiveState>([
+  'sleepy',
+  'confused',
+  'chatting',
+  'phone',
+  'anxious',
+]);
+
+const MOTIVE_SHORT_LABELS: Record<keyof Motives, string> = {
+  energy: '精力',
+  health: '嗓音',
+  mood: '心态',
+  stress: '压力',
+  social: '社交',
+};
+
+const SKILL_SHORT_LABELS: Record<keyof ProfessionalSkills, string> = {
+  subject: '学科',
+  pedagogy: '教学',
+  classMgmt: '控班',
+  communication: '沟通',
+  research: '教研',
+  leadership: '领导',
+};
+
+function formatObjectBenefitSummary(def: SmartObjectDef): string {
+  const ad = def.advertisements[0];
+  if (!ad) return '';
+  const parts: string[] = [];
+  const motiveKeys = Object.keys(MOTIVE_SHORT_LABELS) as Array<keyof Motives>;
+  for (const key of motiveKeys) {
+    const val = ad.motiveDeltas[key];
+    if (typeof val === 'number' && Number.isFinite(val) && Math.round(val) !== 0) {
+      const r = Math.round(val);
+      parts.push(`${MOTIVE_SHORT_LABELS[key]}${r > 0 ? `+${r}` : r}`);
+    }
+  }
+  if (ad.skillDeltas) {
+    const skillKeys = Object.keys(SKILL_SHORT_LABELS) as Array<keyof ProfessionalSkills>;
+    for (const key of skillKeys) {
+      const val = ad.skillDeltas[key];
+      if (typeof val === 'number' && Number.isFinite(val) && Math.round(val) !== 0) {
+        const r = Math.round(val);
+        parts.push(`${SKILL_SHORT_LABELS[key]}${r > 0 ? `+${r}` : r}`);
+      }
+    }
+  }
+  return parts.slice(0, 3).join(' · ');
+}
 
 function rectsOverlap(
   ax: number,
@@ -334,7 +388,7 @@ export class CampusRenderer {
     if (!this.isDragging) return;
     const wasClick = !this.dragMoved;
     this.isDragging = false;
-    this.canvas.style.cursor = this.buildDefId ? 'crosshair' : 'grab';
+    this.canvas.style.cursor = this.buildDefId ? 'crosshair' : this.hoveredGuid ? 'pointer' : 'grab';
 
     if (!wasClick) return;
     const rect = this.canvas.getBoundingClientRect();
@@ -375,6 +429,9 @@ export class CampusRenderer {
     this.pointerY = -999;
     this.hoverTile = null;
     this.hoveredGuid = null;
+    if (!this.isDragging) {
+      this.canvas.style.cursor = this.buildDefId ? 'crosshair' : 'grab';
+    }
     if (this.lastHoverKey !== '') {
       this.lastHoverKey = '';
       this.callbacks.onHoverChange?.(null);
@@ -526,8 +583,11 @@ export class CampusRenderer {
     }
 
     // 4b. 教室课桌与在座学生
+    const showStudentBubbles =
+      state.clock.phase === 'live_campus' &&
+      (state.liveClass.phaseLabel === 'morning_read' || state.liveClass.phaseLabel === 'lecture') &&
+      timeOfDay !== 'night';
     if (scene === 'classroom') {
-      const isLive = state.clock.phase === 'live_campus';
       for (const stu of state.cohort.students) {
         const pos = getStudentDeskPosition(stu.seatRow, stu.seatCol);
         const d = depthKey(pos.gx + 0.45, pos.gy + 0.52, 0.2);
@@ -546,12 +606,26 @@ export class CampusRenderer {
         renderItems.push({
           depth: d,
           draw: () =>
-            drawStudentAtDesk(ctx, stu, pos.gx, pos.gy, origin.x, origin.y, this.zoom, this.animTime, isHov, isLive),
+            drawStudentAtDesk(
+              ctx,
+              stu,
+              pos.gx,
+              pos.gy,
+              origin.x,
+              origin.y,
+              this.zoom,
+              this.animTime,
+              isHov,
+              showStudentBubbles
+            ),
         });
       }
     }
 
     // 4c. 自由移动角色（主角教师 + 当前场景同事/家人）
+    const suppressTeacherNoiseBubble =
+      state.clock.phase === 'live_campus' &&
+      (state.liveClass.phaseLabel === 'morning_read' || state.liveClass.phaseLabel === 'lecture');
     const actors: LiveActor[] = [];
     if (state.teacherActor.scene === scene) actors.push(state.teacherActor);
     for (const c of state.colleagueActors) {
@@ -564,7 +638,19 @@ export class CampusRenderer {
       const app = actor.role === 'teacher' ? state.player.appearance : undefined;
       renderItems.push({
         depth: d,
-        draw: () => drawLiveActor(ctx, actor, sp.gx, sp.gy, origin.x, origin.y, this.zoom, this.animTime, app),
+        draw: () =>
+          drawLiveActor(
+            ctx,
+            actor,
+            sp.gx,
+            sp.gy,
+            origin.x,
+            origin.y,
+            this.zoom,
+            this.animTime,
+            app,
+            suppressTeacherNoiseBubble
+          ),
       });
     }
 
@@ -645,8 +731,8 @@ export class CampusRenderer {
   ): void {
     const grad = ctx.createLinearGradient(0, 0, 0, this.viewH);
     if (timeOfDay === 'night') {
-      grad.addColorStop(0, '#1E2C47');
-      grad.addColorStop(1, '#314566');
+      grad.addColorStop(0, '#25334F');
+      grad.addColorStop(1, '#384C6E');
     } else if (timeOfDay === 'dusk') {
       grad.addColorStop(0, '#DF9F7D');
       grad.addColorStop(1, '#F6DEC1');
@@ -744,7 +830,7 @@ export class CampusRenderer {
     else if (timeOfDay === 'morning') tint = 'rgba(255, 248, 210, 0.05)';
     else if (timeOfDay === 'afternoon') tint = 'rgba(255, 224, 155, 0.07)';
     else if (timeOfDay === 'dusk') tint = 'rgba(235, 145, 85, 0.16)';
-    else if (timeOfDay === 'night') tint = 'rgba(24, 38, 72, 0.28)';
+    else if (timeOfDay === 'night') tint = 'rgba(24, 38, 72, 0.22)';
 
     if (tint) {
       ctx.fillStyle = tint;
@@ -766,7 +852,7 @@ export class CampusRenderer {
       Math.max(this.viewW, this.viewH) * 0.72
     );
     vig.addColorStop(0, 'rgba(0,0,0,0)');
-    vig.addColorStop(1, timeOfDay === 'night' ? 'rgba(12, 18, 34, 0.38)' : 'rgba(68, 48, 26, 0.11)');
+    vig.addColorStop(1, timeOfDay === 'night' ? 'rgba(18, 27, 48, 0.28)' : 'rgba(68, 48, 26, 0.11)');
     ctx.fillStyle = vig;
     ctx.fillRect(0, 0, this.viewW, this.viewH);
     ctx.restore();
@@ -803,6 +889,11 @@ export class CampusRenderer {
       if (hit?.kind === 'student') {
         const stu: StudentEntity | undefined = state.cohort.students.find((s) => s.guid === hit.guid);
         if (stu) {
+          const actionable =
+            state.clock.phase === 'live_campus' && ACTIONABLE_STUDENT_STATES.has(stu.liveState);
+          const hintText = actionable
+            ? `点击即时干预 · ${stu.name}（${LIVE_STATE_LABELS[stu.liveState]}）`
+            : `点击查看 · ${stu.name}（掌握 ${Math.round(stu.mastery)}）`;
           info = {
             kind: 'student',
             tileX: stu.seatCol,
@@ -811,13 +902,17 @@ export class CampusRenderer {
             subtitle: `${LIVE_STATE_LABELS[stu.liveState]} · 掌握 ${Math.round(stu.mastery)} · 专注 ${Math.round(stu.focus)}`,
             studentGuid: stu.guid,
             liveState: stu.liveState,
+            hintText,
+            actionable,
           };
-          key = `stu:${stu.guid}:${stu.liveState}:${Math.round(stu.focus)}`;
+          key = `stu:${stu.guid}:${stu.liveState}:${Math.round(stu.focus)}:${actionable}`;
         }
       } else if (hit?.kind === 'object') {
         const inst = state.objects.find((o) => o.guid === hit.guid);
         const def = inst ? getSmartObject(inst.defId) : undefined;
         if (inst && def) {
+          const benefitSummary = formatObjectBenefitSummary(def);
+          const hintText = `点击互动 · ${def.name}${benefitSummary ? `（${benefitSummary}）` : ''}`;
           info = {
             kind: 'object',
             tileX: inst.tileX,
@@ -827,10 +922,17 @@ export class CampusRenderer {
             condition: Math.round(inst.condition),
             ads: def.advertisements.map((a) => a.label),
             objectGuid: inst.guid,
+            hintText,
+            actionable: true,
           };
-          key = `obj:${inst.guid}:${Math.round(inst.condition)}`;
+          key = `obj:${inst.guid}:${Math.round(inst.condition)}:${hintText}`;
         }
       }
+    }
+
+    if (!this.isDragging && !this.buildDefId) {
+      this.canvas.style.cursor =
+        info && (info.kind === 'student' || info.kind === 'object') ? 'pointer' : 'grab';
     }
 
     if (key !== this.lastHoverKey) {

@@ -32,6 +32,8 @@ import {
   computeRoomRating,
   conductExam,
   generateCohort,
+  interveneStudent,
+  pushLiveLog,
   swapStudentSeats,
   tickLiveClass,
   useClassroomSkill,
@@ -53,8 +55,11 @@ import {
 import { applyPrincipalAction, tickPrincipalYearly } from '../systems/PrincipalSystem';
 import { pickNextStorylet, resolveStoryletChoice } from '../systems/QBNDirector';
 import {
+  applySchedulePreset,
   autoFillSchedule,
+  clearSchedule,
   computeApBudget,
+  copyLastSchedule,
   executeSchedule,
   updateAllocation,
 } from '../systems/ScheduleSystem';
@@ -75,6 +80,7 @@ import type {
   NewGameConfig,
   SaveSnapshotV1,
   SceneId,
+  ScheduleActivityId,
   SmartObjectDef,
   WorldState,
 } from '../types';
@@ -149,6 +155,7 @@ function createTeacherActor(name: string, scene: SceneId): LiveActor {
     bubbleTimer: 3.5,
     appearanceSeed: 1,
     walkPhase: 0,
+    objectCooldowns: {},
   };
 }
 
@@ -177,6 +184,7 @@ function createColleagueActors(rng: SeededRNG): LiveActor[] {
     bubbleTimer: 0,
     appearanceSeed: rng.int(100, 9999),
     walkPhase: 0,
+    objectCooldowns: {},
   }));
 }
 
@@ -356,6 +364,7 @@ export function createInitialState(config: NewGameConfig, seed?: number): WorldS
     deck: buildStarterDeck(),
     schedule: {
       allocations: {},
+      lastAllocations: {},
       stance: 'inspire',
       homework: 'moderate',
       apBudget: 6,
@@ -379,6 +388,8 @@ export function createInitialState(config: NewGameConfig, seed?: number): WorldS
       },
       lessonCountThisCycle: 0,
       interventionsCount: 0,
+      liveLogs: [],
+      executedActivityIds: [],
     },
     npcs: [],
     wechatThreads: [],
@@ -436,7 +447,9 @@ export function createInitialState(config: NewGameConfig, seed?: number): WorldS
   });
 
   state.schedule.apBudget = computeApBudget(state);
-  autoFillSchedule(state);
+  if (state.meta.autoManage) {
+    autoFillSchedule(state);
+  }
 
   const noopEmit: EmitFn = () => {};
   dispatchWelcomeWeChat(state, rng, noopEmit);
@@ -601,6 +614,12 @@ export class SimulationEngine {
   private startLivePhase(): void {
     const s = this.state;
     const holiday = isHolidayCycle(s.clock.termIndex);
+
+    // 快照上一次非空排班，方便下周期一键沿用
+    if (s.schedule.apUsed > 0) {
+      s.schedule.lastAllocations = { ...s.schedule.allocations };
+    }
+
     s.clock.phase = 'live_campus';
     s.clock.dayProgress = 0;
     s.clock.timeOfDay = getTimeOfDayForProgress(0);
@@ -610,6 +629,8 @@ export class SimulationEngine {
     s.liveClass.progressPct = 0;
     s.liveClass.phaseLabel = holiday ? 'evening_home' : 'morning_read';
     s.liveClass.interventionsCount = 0;
+    s.liveClass.liveLogs = [];
+    s.liveClass.executedActivityIds = Object.keys(s.schedule.allocations) as ScheduleActivityId[];
     s.liveClass.activeSkillCooldowns = {
       patrol: 0,
       cold_call: 0,
@@ -618,12 +639,30 @@ export class SimulationEngine {
       schedule_talk: 0,
     };
 
+    // 清理上一周期教师残余气泡与对象冷却，复位讲台
+    s.teacherActor.path = [];
+    s.teacherActor.targetObjectGuid = null;
+    s.teacherActor.bubbleText = undefined;
+    s.teacherActor.bubbleIcon = undefined;
+    s.teacherActor.bubbleTimer = 0;
+    s.teacherActor.actionTimer = 0.25;
+    s.teacherActor.objectCooldowns = {};
+
+    // 新手教程自动切至第 2 步（实时课堂互动引导）
+    if (!s.meta.tutorialCompleted && s.meta.tutorialStep < 2) {
+      s.meta.tutorialStep = 2;
+    }
+
     if (holiday) {
       s.activeScene = 'home';
       s.teacherActor.scene = 'home';
       s.teacherActor.tileX = 4;
       s.teacherActor.tileY = 5;
-      s.teacherActor.path = [];
+      s.teacherActor.targetTileX = 4;
+      s.teacherActor.targetTileY = 5;
+      s.teacherActor.facing = 'sw';
+      s.teacherActor.liveState = 'resting';
+      pushLiveLog(s, '寒暑假自由时光开始，可切换场景放松或直接快进结算。');
       this.emit({ type: 'SCENE_CHANGED', scene: 'home' });
       this.emit({ type: 'TOAST', text: '进入寒暑假自由时光！', tone: 'info' });
     } else {
@@ -631,7 +670,40 @@ export class SimulationEngine {
       s.teacherActor.scene = 'classroom';
       s.teacherActor.tileX = 5;
       s.teacherActor.tileY = 2;
-      s.teacherActor.path = [];
+      s.teacherActor.targetTileX = 5;
+      s.teacherActor.targetTileY = 2;
+      s.teacherActor.facing = 'sw';
+      s.teacherActor.liveState = 'teaching';
+
+      // 确保进入课堂时立刻有至少 2 名学生处于可干预的异常状态（sleepy + confused）
+      const students = s.cohort.students;
+      if (students.length >= 2) {
+        const hasSleepy = students.some((st) => st.liveState === 'sleepy');
+        const hasConfused = students.some((st) => st.liveState === 'confused');
+        if (!hasSleepy) {
+          const target =
+            students
+              .slice()
+              .sort((a, b) => a.focus - b.focus)
+              .find((st) => st.liveState === 'listening' || st.liveState === 'inspired') ??
+            students[students.length - 1]!;
+          target.liveState = 'sleepy';
+          target.stateTimer = 12;
+        }
+        if (!hasConfused) {
+          const target =
+            students
+              .slice()
+              .sort((a, b) => a.mastery - b.mastery)
+              .find((st) => st.liveState === 'listening' || st.liveState === 'inspired') ??
+            students.find((st) => st.liveState !== 'sleepy') ??
+            students[0]!;
+          target.liveState = 'confused';
+          target.stateTimer = 12;
+        }
+      }
+
+      pushLiveLog(s, '早读铃响！点击冒 💤/❓ 的学生或下方技能即可实时干预。');
       this.emit({ type: 'SCENE_CHANGED', scene: 'classroom' });
       this.emit({ type: 'SFX', sfx: 'bell' });
     }
@@ -652,6 +724,9 @@ export class SimulationEngine {
 
     // 1. 执行本周期 AP 日程
     const schedRes = executeSchedule(s, this.rng, this.emit);
+    if (schedRes.triggerDuel && !s.activeDuel) {
+      s.activeDuel = startCardDuel(s, schedRes.triggerDuel, this.rng, this.emit);
+    }
 
     // 2. 应用教学姿态/作业量对班级的作用（假期跳过）
     if (!holiday) {
@@ -690,6 +765,16 @@ export class SimulationEngine {
     }
 
     // 7. 构建本周期总结
+    const { avgFocus, comprehension, discipline } = s.liveClass;
+    const classRating: 'S' | 'A' | 'B' | 'C' =
+      avgFocus >= 82 && comprehension >= 78 && discipline >= 82
+        ? 'S'
+        : avgFocus >= 70 && comprehension >= 66 && discipline >= 70
+          ? 'A'
+          : avgFocus >= 56 && comprehension >= 54 && discipline >= 56
+            ? 'B'
+            : 'C';
+
     const summary: CycleSummaryReport = {
       year: s.clock.year,
       termIndex: s.clock.termIndex,
@@ -713,6 +798,10 @@ export class SimulationEngine {
       reputationDelta: Math.round(s.player.reputation - repBefore),
       studentHighlights: schedRes.highlights.slice(0, 4),
       salarySlip: slip,
+      classRating,
+      avgFocus,
+      comprehension,
+      discipline,
       nextHint:
         s.player.motives.health < 35
           ? '嗓音与健康偏低，下周期建议优先安排“休养护嗓”！'
@@ -730,9 +819,9 @@ export class SimulationEngine {
       return;
     }
 
-    // 9. 进入事件阶段并尝试抽取故事片
+    // 9. 进入事件阶段并尝试抽取故事片（若公开课对决已弹出则避免叠加故事弹窗）
     s.clock.phase = 'events';
-    const picked = pickNextStorylet(s, this.rng, this.emit);
+    const picked = s.activeDuel ? null : pickNextStorylet(s, this.rng, this.emit);
     if (!picked && !s.pendingExamReport && !s.activeDuel) {
       s.clock.phase = 'summary';
     }
@@ -788,7 +877,9 @@ export class SimulationEngine {
     s.schedule.apBudget = computeApBudget(s);
     s.schedule.allocations = {};
     s.schedule.apUsed = 0;
-    autoFillSchedule(s);
+    if (s.meta.autoManage) {
+      autoFillSchedule(s);
+    }
     s.clock.phase = 'planning';
     this.refreshRoomRatings();
   }
@@ -838,6 +929,24 @@ export class SimulationEngine {
         autoFillSchedule(s);
         this.emit({ type: 'SFX', sfx: 'click' });
         break;
+      case 'CLEAR_SCHEDULE':
+        clearSchedule(s);
+        this.emit({ type: 'SFX', sfx: 'click' });
+        break;
+      case 'COPY_LAST_SCHEDULE': {
+        const ok = copyLastSchedule(s);
+        this.emit({
+          type: 'TOAST',
+          text: ok ? '已沿用上期排班方案！' : '暂无可沿用的上期排班记录。',
+          tone: ok ? 'success' : 'info',
+        });
+        this.emit({ type: 'SFX', sfx: 'click' });
+        break;
+      }
+      case 'APPLY_SCHEDULE_PRESET':
+        applySchedulePreset(s, cmd.presetId);
+        this.emit({ type: 'SFX', sfx: 'click' });
+        break;
       case 'START_LIVE_CYCLE':
         if (s.clock.phase === 'planning') {
           if (s.schedule.apUsed === 0) autoFillSchedule(s);
@@ -856,12 +965,25 @@ export class SimulationEngine {
         if (s.clock.phase === 'live_campus') {
           const ok = useClassroomSkill(s, cmd.skillId, cmd.targetStudentGuid, this.rng, this.emit);
           if (ok) {
+            if (!s.meta.tutorialCompleted && s.meta.tutorialStep === 2) {
+              s.meta.tutorialStep = 3;
+            }
             this.emit({ type: 'SFX', sfx: cmd.skillId === 'chalk_explain' ? 'chalk' : 'click' });
           }
         }
         break;
+      case 'INTERVENE_STUDENT': {
+        const ok = interveneStudent(s, cmd.studentGuid, cmd.action, this.rng, this.emit);
+        if (ok && !s.meta.tutorialCompleted && s.meta.tutorialStep === 2) {
+          s.meta.tutorialStep = 3;
+        }
+        break;
+      }
       case 'CLICK_STUDENT':
         clickStudent(s, cmd.studentGuid, this.rng, this.emit);
+        if (s.clock.phase === 'live_campus' && !s.meta.tutorialCompleted && s.meta.tutorialStep === 2) {
+          s.meta.tutorialStep = 3;
+        }
         break;
       case 'CLICK_SMART_OBJECT': {
         const obj = s.objects.find((o) => o.guid === cmd.objectGuid);
@@ -872,7 +994,7 @@ export class SimulationEngine {
           ? def.advertisements.find((a) => a.actionId === cmd.actionId) ?? def.advertisements[0]
           : def.advertisements[0];
         if (!ad) break;
-        assignActorTarget(s, s.teacherActor, obj, def, ad);
+        assignActorTarget(s, s.teacherActor, obj, def, ad, { isManual: true });
         this.emit({ type: 'SFX', sfx: 'click' });
         break;
       }
@@ -1007,6 +1129,11 @@ export class SimulationEngine {
     }
 
     if (s.clock.phase !== 'live_campus' || !s.liveClass.active) {
+      return;
+    }
+
+    // 新手教程第 2 步期间暂停课堂倒计时，让玩家从容体验技能或干预学生
+    if (!s.meta.autoManage && !s.meta.tutorialCompleted && s.meta.tutorialStep === 2) {
       return;
     }
 
