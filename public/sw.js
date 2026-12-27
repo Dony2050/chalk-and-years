@@ -1,5 +1,5 @@
-const CACHE_NAME = 'chalk-and-years-v1';
-const CORE_ASSETS = ['./', './index.html', './manifest.webmanifest', './favicon.svg'];
+const CACHE_NAME = 'chalk-and-years-v2';
+const CORE_ASSETS = ['./manifest.webmanifest', './favicon.svg'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -18,19 +18,40 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+  const url = new URL(event.request.url);
+  const isNavOrHtml =
+    event.request.mode === 'navigate' ||
+    url.pathname.endsWith('/') ||
+    url.pathname.endsWith('.html');
+
+  // Navigation / index.html: Network-First so new deployments appear immediately
+  if (isNavOrHtml) {
+    event.respondWith(
+      fetch(event.request)
+        .then((res) => {
+          if (res && res.status === 200 && res.type === 'basic') {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match(event.request).then((c) => c || caches.match('./index.html'))),
+    );
+    return;
+  }
+
+  // Hashed static assets: Cache-First with network backfill
   event.respondWith(
     caches.match(event.request).then(
       (cached) =>
         cached ||
-        fetch(event.request)
-          .then((res) => {
-            if (res && res.status === 200 && res.type === 'basic') {
-              const copy = res.clone();
-              caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-            }
-            return res;
-          })
-          .catch(() => caches.match('./index.html')),
+        fetch(event.request).then((res) => {
+          if (res && res.status === 200 && res.type === 'basic') {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          }
+          return res;
+        }),
     ),
   );
 });

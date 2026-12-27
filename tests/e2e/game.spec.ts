@@ -81,7 +81,7 @@ test('v2.0 UX Overhaul full end-to-end verification', async ({ page }) => {
   //    - Gold "本期专属" dynamic specials visible
   //    - 4 strategy preset buttons visible
   //    - CTA says 智能排班并开启演绎 at 0 AP
-  await expect(page.getByText(/步骤 1\/3|排班规划/i).first()).toBeVisible();
+  await expect(page.getByText(/步骤 1\/4|排班规划/i).first()).toBeVisible();
   await expect(page.getByText(/0\s*\/\s*\d+\s*AP/)).toBeVisible();
   await expect(page.getByText(/本期专属|本期限定/).first()).toBeVisible();
   await expect(page.getByRole('button', { name: /提分冲刺/ }).first()).toBeVisible();
@@ -133,7 +133,7 @@ test('v2.0 UX Overhaul full end-to-end verification', async ({ page }) => {
   // 5. Start live campus cycle and verify Task 3 LiveCommandPanel + 2-line tactical cards
   await page.getByRole('button', { name: /开始本周期演绎/ }).first().click();
   await page.waitForTimeout(1100);
-  await expect(page.getByText(/步骤 2\/3|实时演绎/).first()).toBeVisible();
+  await expect(page.getByText(/步骤 2\/4|实时演绎/).first()).toBeVisible();
   await expect(page.getByText(/实时课堂|异常学生|一键干预/).first()).toBeVisible();
   await expect(page.getByText(/唤醒分心|整顿纪律|拆解难点|点名提问|提神解压|课后谈心/).first()).toBeVisible();
   await page.screenshot({ path: path.join(SHOTS_DIR, '08-live-classroom-command.png') });
